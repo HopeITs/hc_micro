@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Text;
-using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DataTable = System.Data.DataTable;
 
@@ -626,7 +626,7 @@ namespace MyWorkApplication.Visit_Forms
             SearchBy_comboBox_SelectedIndexChanged(sender, e);
         }
 
-        private void ExportToExcel_button_Click(object sender, EventArgs e)
+        private async void ExportToExcel_button_Click(object sender, EventArgs e)
         {
             try
             {
@@ -637,61 +637,59 @@ namespace MyWorkApplication.Visit_Forms
                     Program.role == 9)
                     throw new InvalidOperationException("Sorry ! You Don't have the permission for this action.");
 
-                Thread myTh = new Thread(SaveCallDialog);
-                myTh.SetApartmentState(ApartmentState.STA);
-                myTh.Start();
-                myTh.Join();
+                ExportToExcel_button.Enabled = false;
+                await SaveCallDialog();
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message);
             }
-        }
-        private void SaveCallDialog()
-        {
-            try
+            finally
             {
-                SaveFileDialog saveFileDialog1 = new SaveFileDialog();
+                if (!IsDisposed) ExportToExcel_button.Enabled = true;
+            }
+        }
+        private async Task SaveCallDialog()
+        {
+            using (SaveFileDialog saveFileDialog1 = new SaveFileDialog())
+            {
                 saveFileDialog1.Title = "Save Excel File";
                 saveFileDialog1.Filter = "Excel files (*.xlsx)|*.xlsx";
                 saveFileDialog1.ValidateNames = true;
 
-                var res = saveFileDialog1.ShowDialog();
+                var res = saveFileDialog1.ShowDialog(this);
                 if (res == DialogResult.OK && saveFileDialog1.FileName != "")
                 {
-                    string filename = filename = saveFileDialog1.FileName;
-                    XLWorkbook wb = new XLWorkbook { RightToLeft = true };
-                    //defaultView gets the visible rows only//
-                    DataTable ex_dt = new DataTable();
-
-                    if (bs.DataSource == null)
-                        ex_dt = ((DataTable)Answers_dataGridView.DataSource).DefaultView.ToTable();
-                    else ex_dt = ((DataTable)bs.DataSource).DefaultView.ToTable();
-
-                    ////Remove invisible columns//
-                    //for (var j = Answers_dataGridView.ColumnCount - 1; j >= 0; j--)
-                    //    if (Answers_dataGridView.Columns[j].Visible == false)
-                    //        ex_dt.Columns.RemoveAt(j);
-                    for (var j = 0; j <= Answers_dataGridView.ColumnCount - 1; j++)
-                    {
-                        if (Answers_dataGridView.Columns[j].Visible == false)
-                            ex_dt.Columns.Remove(Answers_dataGridView.Columns[j].Name.ToString());
-                    }
-
-                    if (IsKoboMode) PrepareKoboExport(ex_dt);
-                    wb.Worksheets.Add(ex_dt, "Exported from App");
-
-                    wb.SaveAs(filename);
-                    wb.Dispose();
-
+                    string filename = saveFileDialog1.FileName;
+                    // Capture controls and filtered rows on the UI thread before writing the file.
+                    DataTable exportTable = CreateExportTable();
+                    await Task.Run(() => WriteExportWorkbook(exportTable, filename));
                     Process.Start(filename);
                 }
                 else
                     return;
             }
-            catch (Exception ex)
+        }
+
+        private DataTable CreateExportTable()
+        {
+            DataTable source = bs.DataSource == null
+                ? (DataTable)Answers_dataGridView.DataSource : (DataTable)bs.DataSource;
+            DataTable table = source.DefaultView.ToTable();
+            foreach (DataGridViewColumn column in Answers_dataGridView.Columns)
             {
-                MessageBox.Show(ex.Message);
+                if (!column.Visible) table.Columns.Remove(column.Name);
+            }
+            if (IsKoboMode) PrepareKoboExport(table);
+            return table;
+        }
+
+        private static void WriteExportWorkbook(DataTable table, string filename)
+        {
+            using (XLWorkbook workbook = new XLWorkbook { RightToLeft = true })
+            {
+                workbook.Worksheets.Add(table, "Exported from App");
+                workbook.SaveAs(filename);
             }
         }
 

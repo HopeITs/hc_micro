@@ -43,6 +43,17 @@ AND pmp.Person_ID>0 AND TRIM(pmp.PersonType) IN ('مستفيد','شريك') ORDE
             if (Convert.ToInt32(review["Project_ID"]) != project || review["Source_Hash"].ToString()!=sourceHash ||
                 (review["State"].ToString()!="confirmed" && review["State"].ToString()!="auto_resolved") ||
                 review["Person_ID"]==DBNull.Value) return false;
+            // Recheck automatic choices under the current matching rules; explicit human decisions remain valid.
+            if (review["State"].ToString() == "auto_resolved")
+            {
+                if (!review.Table.Columns.Contains("Kobo_Name")) return false;
+                try
+                {
+                    DataRow matched = KoboMonitoringIdentity.ResolveNamedParticipant(candidates, review["Kobo_Name"].ToString());
+                    if (Convert.ToInt32(matched["Person_ID"]) != Convert.ToInt32(review["Person_ID"])) return false;
+                }
+                catch (InvalidOperationException) { return false; }
+            }
             foreach(DataRow candidate in candidates.Rows)
                 if(Convert.ToInt32(candidate["Person_ID"])==Convert.ToInt32(review["Person_ID"]) &&
                     RelationshipHash(candidate)==review["Relationship_Hash"].ToString()) return true;
@@ -90,7 +101,7 @@ VALUES(@s,@p,@person,'auto_resolved',@r,@a,@u,UTC_TIMESTAMP(),@h,@rh,@n,@j)",
                 c.Open();
                 KoboMonitoringImporter.Write(c,null,@"INSERT INTO kobo_person_review
 (Submission_ID,Project_ID,Source_Hash,Kobo_Name) VALUES(@s,@p,@h,@n)
-ON DUPLICATE KEY UPDATE State=IF(State='confirmed','stale',State),Revision=Revision+1",
+ON DUPLICATE KEY UPDATE State=IF(State IN ('confirmed','auto_resolved'),'stale',State),Revision=Revision+1",
                     "@s",submission,"@p",project,"@h",KoboConflictPolicy.Hash(raw),"@n",name);
             }
         }

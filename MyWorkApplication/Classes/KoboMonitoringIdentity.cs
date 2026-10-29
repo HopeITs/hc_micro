@@ -10,17 +10,9 @@ namespace MyWorkApplication.Classes
     {
         public static DataRow ResolveNamedParticipant(DataTable relationships, string koboName)
         {
-            HashSet<int> eligible = new HashSet<int>();
-            foreach (DataRow row in relationships.Rows)
-            {
-                string role = row["PersonType"].ToString().Trim();
-                if ((role == "مستفيد" || role == "شريك") && row["Person_ID"] != DBNull.Value && Convert.ToInt32(row["Person_ID"]) > 0)
-                    eligible.Add(Convert.ToInt32(row["Person_ID"]));
-            }
-            // Name comparison disambiguates people; it must not invalidate a sole project participant.
-            if (eligible.Count == 1) return ResolveParticipant(relationships);
             string key = NormalizePersonName(koboName);
-            if (key.Length == 0) return ResolveParticipant(relationships);
+            if (key.Length == 0)
+                throw new InvalidOperationException("اسم المستفيد في كوبو غير موجود. يلزم التحقق من الشخص ورقم المشروع يدوياً؛ لم يتم اختيار شخص تلقائياً.");
             Dictionary<int, DataRow> matches = new Dictionary<int, DataRow>();
             Dictionary<int, string> matchRoles = new Dictionary<int, string>();
             foreach (DataRow row in relationships.Rows)

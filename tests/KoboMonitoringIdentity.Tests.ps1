@@ -89,13 +89,21 @@ Check ((Match-Name $t 'فادي عزيز وكارولين عزيز').Person_ID -
 $multipleBeneficiaries=Named-Table @(@(6326,$beneficiary,'كارولين','عزيز','وليد'),@(7502,$beneficiary,'فادي','عزيز','وليد'))
 Reject-Name $multipleBeneficiaries 'كارولين عزيز وفادي عزيز'
 $single=Named-Table (,@(101,$partner,'ديما','بيطار','سمير'))
-Check ((Match-Name $single 'اسم مختلف').Person_ID -eq 101) 'Name comparison must not reject an already unambiguous single-person project'
-Check ((Match-Name $single 'ديمة بيطار').Person_ID -eq 101) 'Spelling variation must not invalidate a sole project participant'
-Check ((Match-Name $single 'ديما').Person_ID -eq 101) 'Incomplete Kobo name must not invalidate an unambiguous project link'
+Check ((Match-Name $single 'ديما بيطار').Person_ID -eq 101) 'A sole participant still requires a matching name'
+Reject-Name $single 'اسم مختلف'
+Reject-Name $single 'ديمة بيطار'
+Reject-Name $single 'ديما'
 $missing=Named-Table (,@(101,$partner,'','',''))
-Check ((Match-Name $missing 'اسم المستفيد').Person_ID -eq 101) 'Missing database name fields must not invalidate the sole project link'
-Check ((Match-Name $single '').Person_ID -eq 101) 'Missing Kobo name must preserve existing unambiguous project-only behavior'
+Reject-Name $missing 'اسم المستفيد'
+Reject-Name $single ''
 $uniqueBeneficiary=Named-Table @(@(101,$beneficiary,'سارة','حنا','جورج'),@(102,$partner,'ديما','بيطار','سمير'))
-Check ((Match-Name $uniqueBeneficiary '').Person_ID -eq 101) 'A missing name preserves the existing unique-beneficiary fallback'
+Reject-Name $uniqueBeneficiary ''
+foreach($role in @($beneficiary,$partner)) {
+    $homs=Named-Table (,@(4134,$role,'عطالله','البيطار',''))
+    Check ((Match-Name $homs 'عطالله البيطار').Person_ID -eq 4134) 'A sole Homs participant may match only its own source name'
+    Reject-Name $homs 'مطانيوس الطعمة'
+    [void]$homs.Rows.Add(5000,$role,'مطانيوس','الطعمة','')
+    Check ((Match-Name $homs 'مطانيوس الطعمة').Person_ID -eq 5000) 'Different names within the same project must select different people'
+}
 Check ($type.GetMethod('NormalizePersonName').Invoke($null,@('ديما')) -ne $type.GetMethod('NormalizePersonName').Invoke($null,@('ديمة'))) 'No automatic spelling aliases may be introduced'
 Write-Output "Passed $script:count project identity checks. No database changes."

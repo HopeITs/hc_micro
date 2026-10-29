@@ -53,8 +53,6 @@ try {
     $choices=New-Object Data.DataTable
     [void]$choices.Columns.Add('UID');[void]$choices.Columns.Add('Name');[void]$choices.Rows.Add('','جميع نماذج كوبو')
     (Control 'KoboForm_comboBox').DisplayMember='Name';(Control 'KoboForm_comboBox').ValueMember='UID';(Control 'KoboForm_comboBox').DataSource=$choices
-    $versionArgs=New-Object object[] 1;$versionArgs[0]=$data.PSObject.BaseObject
-    (Control 'KoboVersion_comboBox').DisplayMember='Name';(Control 'KoboVersion_comboBox').ValueMember='Key';(Control 'KoboVersion_comboBox').DataSource=$type.GetMethod('GetVersions').Invoke($null,$versionArgs)
     (Control 'DateFrom_dateTimePicker').Value=$filter.From;(Control 'DateTo_dateTimePicker').Value=$filter.To
     (Control 'Search_panel').Height=0
     $form.ClientSize=New-Object Drawing.Size(1500,780)

@@ -295,9 +295,31 @@ Check ($recoveredReport.UnmappedFields -eq 0 -and $recoveredReport.Table.Columns
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+[void][Reflection.Assembly]::LoadFrom((Join-Path $dir 'ClosedXML.dll'))
+Add-Type -TypeDefinition @'
+using System.Reflection;
+using System.Threading.Tasks;
+public static class VisitExportWorkerTest {
+    public static Task Write(MethodInfo writer, object table, string path) {
+        return Task.Run(() => writer.Invoke(null, new object[] { table, path }));
+    }
+}
+'@
+$previousThreadChecks=[Windows.Forms.Control]::CheckForIllegalCrossThreadCalls
+[Windows.Forms.Control]::CheckForIllegalCrossThreadCalls=$true
 $formType=$app.GetType('MyWorkApplication.Visit_Forms.Visit_Results_Form',$true)
 $form=$formType.GetConstructors()[0].Invoke(@($null))
 $flags=[Reflection.BindingFlags]'Instance,NonPublic'
+Check ($null -eq $app.GetType('MyWorkApplication.KoboSubmissions_Form')) 'The removed standalone Kobo answers form must not remain in the app'
+Check ($null -eq $app.GetType('MyWorkApplication.Classes.KoboSubmissionViewer')) 'The removed standalone viewer service must not remain in the app'
+$syncType=$app.GetType('MyWorkApplication.KoboSync_Form',$true)
+$sync=$syncType.GetConstructors()[0].Invoke(@($null))
+try {
+    Check ($null -eq $syncType.GetField('Responses_button',$flags)) 'The sync window must no longer contain the Kobo answers button'
+    $bottom=$syncType.GetField('bottom_tableLayoutPanel',$flags).GetValue($sync)
+    Check ($bottom.ColumnCount -eq 3 -and $bottom.Controls.Count -eq 3) 'The bottom layout must contain only sync, conflict review and progress without a blank button slot'
+    Check ($bottom.GetControlFromPosition(0,0).Name -eq 'Sync_button' -and $bottom.GetControlFromPosition(1,0).Name -eq 'Review_button' -and $bottom.GetControlFromPosition(2,0).Name -eq 'progressBorder_panel') 'Sync and conflict review must retain their positions and progress must fill the remaining space'
+} finally { $sync.Dispose() }
 function Control($name){return $formType.GetField($name,$flags).GetValue($form)}
 function Set-Field($name,$value){$formType.GetField($name,$flags).SetValue($form,$value)}
 $load=[Delegate]::CreateDelegate([EventHandler],$form,$formType.GetMethod('Monitoring_Visit_Results_Form_Load',$flags))
@@ -314,7 +336,7 @@ try {
     $formChoices=New-Object Data.DataTable
     [void]$formChoices.Columns.Add('UID');[void]$formChoices.Columns.Add('Name');[void]$formChoices.Rows.Add('','جميع نماذج كوبو');[void]$formChoices.Rows.Add($uid,'Final Visit - Aleppo')
     (Control 'KoboForm_comboBox').DisplayMember='Name';(Control 'KoboForm_comboBox').ValueMember='UID';(Control 'KoboForm_comboBox').DataSource=$formChoices
-    (Control 'KoboVersion_comboBox').DisplayMember='Name';(Control 'KoboVersion_comboBox').ValueMember='Key';(Control 'KoboVersion_comboBox').DataSource=$versions
+    Check ($null -eq $formType.GetField('KoboVersion_comboBox',$flags) -and $null -eq $formType.GetField('KoboVersion_label',$flags)) 'The report must not contain a form-version selector or label'
     (Control 'DateFrom_dateTimePicker').Value=[datetime]'2026-01-01';(Control 'DateTo_dateTimePicker').Value=[datetime]'2026-12-31'
     (Control 'KoboFilters_panel').Visible=$false
     (Control 'Search_panel').Height=0
@@ -328,13 +350,40 @@ try {
             [Windows.Forms.Application]::DoEvents()
             $grid=Control 'Answers_dataGridView'
             Check ($grid.Rows.Count -gt 0) 'Both modes must bind data in the existing grid'
+            for($rowIndex=0;$rowIndex -lt $grid.Rows.Count;$rowIndex++) {
+                $grid.CurrentCell=$grid.Rows[$rowIndex].Cells[0]
+                [Windows.Forms.Application]::DoEvents()
+                Check ($grid.DataSource.Position -eq $rowIndex -and $null -ne $grid.DataSource.Current) 'Selecting every Kobo row must use a valid synchronized binding position'
+            }
+            $binding=$grid.DataSource
+            $binding.Filter='1=0'
+            [Windows.Forms.Application]::DoEvents()
+            Check ($grid.Rows.Count -eq 0 -and $binding.Position -eq -1) 'An empty filtered report must have no selectable row'
+            $binding.Filter=''
+            $binding.Sort=if($mode -eq 2){'Question DESC'}else{'Project_ID DESC'}
+            [Windows.Forms.Application]::DoEvents()
+            $grid.CurrentCell=$grid.Rows[0].Cells[0]
+            Check ($binding.Position -eq 0 -and $null -ne $binding.Current) 'Selection after filtering to zero rows and sorting must recover a valid current row'
+            $binding.Sort=''
+            $snapshot=$formType.GetMethod('CreateExportTable',$flags).Invoke($form,@())
+            $exportFile=Join-Path $dir "kobo-export-test-$mode-$width.xlsx"
+            try {
+                $writer=$formType.GetMethod('WriteExportWorkbook',[Reflection.BindingFlags]'Static,NonPublic')
+                $writeTask=[VisitExportWorkerTest]::Write($writer,$snapshot,$exportFile)
+                $writeTask.GetAwaiter().GetResult()
+                $workbook=New-Object ClosedXML.Excel.XLWorkbook -ArgumentList $exportFile
+                try {
+                    $sheet=$workbook.Worksheet(1)
+                    Check ($sheet.LastRowUsed().RowNumber() -eq $snapshot.Rows.Count+1) 'Background export must save all displayed rows without cross-thread control access'
+                    Check ($sheet.Cell(1,1).GetString() -eq $snapshot.Columns[0].ColumnName) 'Saved workbook headers must match the UI-thread snapshot in both Kobo modes'
+                } finally { $workbook.Dispose() }
+            } finally { if(Test-Path -LiteralPath $exportFile){Remove-Item -LiteralPath $exportFile} }
             Check ($grid.FilterAndSortEnabled -and $grid.DataSource.RaiseListChangedEvents -and !(Control 'koboBinding')) 'Bulk binding must restore filtering, change events and selection updates'
-            foreach($name in @('KoboForm_comboBox','KoboVersion_comboBox','KoboSummary_label')) {
+            foreach($name in @('KoboForm_comboBox','KoboForm_label')) {
                 $control=Control $name
                 Check ($control.Right -le $control.Parent.ClientSize.Width -and $control.Bottom -le $control.Parent.ClientSize.Height) 'Kobo filter controls must fit at each tested width'
             }
             Check ((Control 'KoboForm_comboBox').Right -le (Control 'KoboForm_label').Left) 'RTL form label must not overlap its selector'
-            Check ((Control 'KoboVersion_comboBox').Right -le (Control 'KoboVersion_label').Left) 'RTL version label must not overlap its selector'
             if($mode -eq 3) {
                 Check ($grid.Rows.Count -eq 3 -and $grid.Columns['Project_ID'].Frozen -and $grid.Columns['Beneficiary'].Frozen) 'All-form beneficiary mode must retain fixed project/person columns'
                 $export=([Data.DataTable](Control 'Answers_dataGridView').DataSource.DataSource).Copy()
@@ -351,6 +400,10 @@ try {
                 Check ($grid.Columns['SubCategory_Name'].DisplayIndex -eq 2 -and $grid.Columns['Stage'].DisplayIndex -eq 4) 'Beneficiary context columns must precede the questionnaire columns in legacy-style order'
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@($freeText,$uiFutureColumn.ColumnName,$true))|Out-Null
                 Check ((Control 'Answers_dataGridView').Rows.Count -eq 1) 'Exact search must support apostrophes and brackets in Kobo answers'
+                $grid.Columns['Career_Name'].Visible=$false
+                $filteredExport=$formType.GetMethod('CreateExportTable',$flags).Invoke($form,@())
+                Check ($filteredExport.Rows.Count -eq 1 -and !$filteredExport.Columns.Contains('المهنة') -and $filteredExport.Columns.Count -eq $grid.Columns.Count-1) 'Export snapshot must respect row filters and hidden columns'
+                $grid.Columns['Career_Name'].Visible=$true
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@("O'Neil [A]%*",$uiFutureColumn.ColumnName,$false))|Out-Null
                 Check ((Control 'Answers_dataGridView').Rows.Count -eq 1) 'Partial search must treat wildcard symbols as literal user text'
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@('',$null,$false))|Out-Null
@@ -372,6 +425,17 @@ try {
                 try { $form.DrawToBitmap($bitmap,(New-Object Drawing.Rectangle(0,0,$form.Width,$form.Height)));$bitmap.Save((Join-Path $PreviewDirectory "kobo-results-$mode-$width.png")) } finally { $bitmap.Dispose() }
             }
         }
+        (Control 'KoboFilters_panel').Visible=$true
+        $form.PerformLayout();[Windows.Forms.Application]::DoEvents()
+        $selector=Control 'KoboForm_comboBox';$modeSelector=Control 'SearchBy_comboBox'
+        Check ($selector.Left -eq $modeSelector.Left -and $selector.Width -eq $modeSelector.Width -and $selector.Height -eq $modeSelector.Height) 'The optional form dropdown must match the result-mode dropdown size and alignment'
+        Check ((Control 'KoboForm_label').Font.Equals((Control 'label3').Font) -and (Control 'KoboFilters_panel').Height -eq (Control 'tableLayoutPanel1').Height) 'The optional form label and row must match the result-mode typography and height'
+        Check ($null -eq $formType.GetField('KoboSummary_label',$flags)) 'The confirmed/excluded summary line must be removed'
+        if($PreviewDirectory) {
+            $bitmap=New-Object Drawing.Bitmap($form.Width,$form.Height)
+            try { $form.DrawToBitmap($bitmap,(New-Object Drawing.Rectangle(0,0,$form.Width,$form.Height)));$bitmap.Save((Join-Path $PreviewDirectory "kobo-filters-$width.png")) } finally { $bitmap.Dispose() }
+        }
+        (Control 'KoboFilters_panel').Visible=$false
     }
     $formType.GetMethod('ShowHide_button_Click',$flags).Invoke($form,@($null,[EventArgs]::Empty))|Out-Null
     Check ((Control 'KoboFilters_panel').Visible -and (Control 'KoboForm_comboBox').SelectedIndex -eq 0) 'Show must expose optional filters with all forms selected by default'
@@ -380,5 +444,5 @@ try {
     $formType.GetMethod('SetKoboMode',$flags).Invoke($form,@($false))|Out-Null
     Check (!(Control 'KoboFilters_panel').Visible -and (Control 'VisitNumber_comboBox').SelectedIndex -eq 1 -and (Control 'VisitKind_comboBox').SelectedIndex -eq 0) 'Returning to a legacy mode must hide Kobo selectors and restore the old filter choices'
     Check ((Control 'Answers_dataGridView').RowTemplate.Height -eq 27) 'Returning to legacy results must restore the original row size'
-} finally { $form.Close();$form.Dispose() }
+} finally { $form.Close();$form.Dispose();[Windows.Forms.Control]::CheckForIllegalCrossThreadCalls=$previousThreadChecks }
 Write-Output "Kobo visit results: $script:checks checks passed, including two-mode Designer rendering. No database connection used."

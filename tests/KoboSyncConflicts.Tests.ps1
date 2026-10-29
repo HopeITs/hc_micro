@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$AssemblyPath,[string]$PreviewDirectory)
+﻿param([Parameter(Mandatory=$true)][string]$AssemblyPath,[string]$PreviewDirectory)
 $ErrorActionPreference='Stop'
 $path=(Resolve-Path -LiteralPath $AssemblyPath).Path
 $dir=Split-Path -Parent $path
@@ -43,6 +43,7 @@ $messages=$app.GetType('MyWorkApplication.Classes.KoboSyncUserMessages',$true)
 $explanation=$messages.GetMethod('Conflict').Invoke($null,@('3395','598587424','598593564','open'))
 Check ($explanation -match '[\u0600-\u06ff]' -and !$explanation.Contains('Possible duplicate')) 'Conflict explanation must be Arabic, not the database diagnostic'
 Check ($explanation.Contains('3395') -and $explanation.Contains('598593564')) 'Arabic explanation must identify the reviewed visit and incoming source'
+Check ($explanation.Contains('لا يثبت') -and $explanation.Contains('تحقق من اسم المستفيد ورقم المشروع')) 'A historical conflict must not claim its two source names prove the same person'
 $summary=$messages.GetMethod('Summary').Invoke($null,@(2,2))
 Check ($summary -match '[\u0600-\u06ff]') 'Sync warning must be in Arabic'
 $mixed=$messages.GetMethod('Summary').Invoke($null,@(3,2))

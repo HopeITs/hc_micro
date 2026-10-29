@@ -60,7 +60,6 @@ namespace MyWorkApplication.Visit_Forms
             try
             {
                 foreach (ComboBox control in ProjectFilterControls()) control.SelectedIndex = -1;
-                if (KoboVersion_comboBox.Items.Count > 0) KoboVersion_comboBox.SelectedIndex = 0;
             }
             finally { user_mode = wasUserMode; }
         }
@@ -88,11 +87,6 @@ namespace MyWorkApplication.Visit_Forms
             SearchBy_comboBox_SelectedIndexChanged(sender, e);
         }
 
-        private void KoboVersion_comboBox_SelectionChangeCommitted(object sender, EventArgs e)
-        {
-            if (!koboLoading && user_mode) SearchBy_comboBox_SelectedIndexChanged(sender, e);
-        }
-
         private void LoadKoboResults()
         {
             bool raiseEvents = bs.RaiseListChangedEvents;
@@ -112,6 +106,8 @@ namespace MyWorkApplication.Visit_Forms
             finally
             {
                 bs.RaiseListChangedEvents = raiseEvents;
+                // Publish the batched data change so the grid's currency manager has a valid row position.
+                if (raiseEvents) bs.ResetBindings(false);
                 Answers_dataGridView.FilterAndSortEnabled = filterEnabled;
                 if (SearchBy_comboBox.SelectedIndex == 2)
                     Answers_dataGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
@@ -137,27 +133,17 @@ namespace MyWorkApplication.Visit_Forms
             }
             Answers_dataGridView.DataSource = null;
             Answers_dataGridView.Columns.Clear();
-            KoboSummary_label.Text = "";
             string uid = Convert.ToString(KoboForm_comboBox.SelectedValue);
             if (KoboForm_comboBox.Items.Count == 0) return;
             if (koboSources == null || uid != koboSourceUid)
             {
                 koboSources = KoboVisitResults.GetSources(uid);
                 koboSourceUid = uid;
-                koboLoading = true;
-                try
-                {
-                    KoboVersion_comboBox.DisplayMember = "Name";
-                    KoboVersion_comboBox.ValueMember = "Key";
-                    KoboVersion_comboBox.DataSource = KoboVisitResults.GetVersions(koboSources);
-                }
-                finally { koboLoading = false; }
             }
-            string version = Convert.ToString(KoboVersion_comboBox.SelectedValue);
             KoboResultsFilter filter = new KoboResultsFilter
             {
                 From = DateFrom_dateTimePicker.Value, To = DateTo_dateTimePicker.Value,
-                Version = version.StartsWith("v:", StringComparison.Ordinal) ? version.Substring(2) : null,
+                Version = null,
                 Stage = visitNum, Kind = visitKind, ProjectType = mp_typeID,
                 Category = mp_categoryID, SubCategory = mp_subcategoryID, Career = mp_careerID,
                 LastVisitOnly = onlyLastVisit
@@ -201,11 +187,6 @@ namespace MyWorkApplication.Visit_Forms
             }
             Answers_dataGridView.ColumnHeadersVisible = true;
             AllCount_label.Text = "All: " + bs.Count.ToString("#,##0");
-            KoboSummary_label.Text = "الزيارات المؤكدة: " + report.Visits.ToString("#,##0") +
-                "    |    المستبعدة من النتائج: " + report.Excluded.ToString("#,##0") +
-                (report.InvalidJson == 0 ? "" : "    |    تعذر قراءة إجابتها: " + report.InvalidJson.ToString("#,##0")) +
-                (report.InvalidDate == 0 ? "" : "    |    تاريخها غير صالح: " + report.InvalidDate.ToString("#,##0")) +
-                (report.UnmappedFields == 0 ? "" : "    |    حقول إضافية متاحة في عارض المصدر: " + report.UnmappedFields.ToString("#,##0"));
         }
 
         private void UpdateKoboSelectionTotals()

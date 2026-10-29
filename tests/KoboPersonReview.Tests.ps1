@@ -15,13 +15,21 @@ foreach($column in @('PersonType','P_FirstName','P_FatherName','P_LastName')){[v
 [void]$candidates.Rows.Add(102,'شريك','سارة','جورج','حنا')
 $review=New-Object Data.DataTable
 [void]$review.Columns.Add('Project_ID',[int]);[void]$review.Columns.Add('Person_ID',[int])
-foreach($column in @('Source_Hash','Relationship_Hash','State')){[void]$review.Columns.Add($column)}
+foreach($column in @('Source_Hash','Relationship_Hash','State','Kobo_Name')){[void]$review.Columns.Add($column)}
 $hash=$type.GetMethod('RelationshipHash').Invoke($null,@($candidates.Rows[0]))
-[void]$review.Rows.Add(20,101,'source-fingerprint',$hash,'confirmed')
+[void]$review.Rows.Add(20,101,'source-fingerprint',$hash,'confirmed','ديما بيطار')
 function Current { $type.GetMethod('ChoiceIsCurrent').Invoke($null,@($review.Rows[0],20,'source-fingerprint',$candidates.PSObject.BaseObject)) }
 Check (Current) 'An explicit confirmed choice is reusable only for the same source and relationship'
 $review.Rows[0].State='auto_resolved'
 Check (Current) 'A safely auto-matched beneficiary can be reused while its source and relationship remain unchanged'
+$allCandidates=$candidates
+$candidates=$allCandidates.Clone();$candidates.ImportRow($allCandidates.Rows[0])
+Check (Current) 'A sole person with a matching source name remains reusable'
+$review.Rows[0].Kobo_Name='اسم مختلف';Check (!(Current)) 'Old automatic choices must not bypass name verification'
+$review.Rows[0].Kobo_Name='';Check (!(Current)) 'Automatic choices with missing source names must require review'
+$review.Rows[0].State='confirmed';Check (Current) 'An explicit human choice may resolve a name mismatch'
+$review.Rows[0].Kobo_Name='ديما بيطار';$review.Rows[0].State='auto_resolved'
+$candidates=$allCandidates
 foreach($state in @('pending','deferred','stale')){
     $review.Rows[0].State=$state; Check (!(Current)) 'Unconfirmed choices must never be imported'
 }
