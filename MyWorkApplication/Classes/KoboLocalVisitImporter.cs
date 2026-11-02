@@ -146,11 +146,17 @@ namespace MyWorkApplication.Classes
                         SaveVisitorNames(connection, transaction, koboSubmissionId, visitors);
                         if (visitors.Count > 0)
                             RefreshVisitUsers(connection, transaction, visitId, visitorUserIds);
-                        if (!visitorsOnly)
+                        string category=row["Visit_Category"].ToString().ToLowerInvariant();
+                        if(category=="agriculture" || category=="livestock")
                         {
-                            MarkOpeningTask(connection, transaction, microProjectId, true);
-                            MarkVisitNotificationsSeen(connection, transaction, microProjectId, kind);
+                            if(!visitorsOnly)
+                            {
+                                MarkOpeningTask(connection, transaction, microProjectId, true);
+                                MarkVisitNotificationsSeen(connection, transaction, microProjectId, kind);
+                            }
                         }
+                        else KoboVisitCompletion.ApplyOpening(connection,transaction,microProjectId,kind,
+                            DateTime.Parse(visitDate,CultureInfo.InvariantCulture),category);
                         if (!visitorsOnly)
                             MarkSubmissionSuccess(connection, transaction, koboSubmissionId, visitId, updated);
                         transaction.Commit();

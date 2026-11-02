@@ -211,7 +211,6 @@ namespace MyWorkApplication.Classes
 
         public DataTable Select_VisitNotifications(string month, string year, string V_Kind, string V_number, string Street_ID, string Type_ID, string seen)
         { 
-            Program.buildConnection();
             var q = @"select user_notification.`ID` as 'ID' 
  , user_notification.`MicroProject_ID` as 'رقم المشروع' 
  , MP.MP_Name as 'المشروع' 
@@ -229,17 +228,7 @@ namespace MyWorkApplication.Classes
  
  , (select Pay_DueDate from payment left join loan on payment.Loan_ID = loan.Loan_ID where Pay_IsPaid like 'Not Paid' and loan.MicroProject_ID = MP.MP_ID order by Pay_DueDate Desc limit 1) 'تاريخ الدفعة المستحقة'
  
- , ( CASE 
-    WHEN lower(`Body`) like '%op%' THEN (SELECT IF(visit.Date = NULL,'Not Yet','Done') from visit WHERE visit.MicroProject_ID = PMP.MicroProject_ID and visit.Kind like '%op%' limit 1)
- 	WHEN lower(`Body`) like '%cl%' THEN (SELECT IF(visit.Date = NULL,'Not Yet','Done') from visit WHERE visit.MicroProject_ID = PMP.MicroProject_ID and visit.Kind like '%cl%' limit 1)
-
-    WHEN lower(`Body`) like '%m1%' THEN (SELECT IF(mevisit.Date = NULL,'Not Yet','Done') from mevisit WHERE mevisit.Person_ID = PMP.Person_ID and mevisit.Number like '1' limit 1)
-    WHEN lower(`Body`) like '%m2%' THEN (SELECT IF(mevisit.Date = NULL,'Not Yet','Done') from mevisit WHERE mevisit.Person_ID = PMP.Person_ID and mevisit.Number like '2' limit 1)
-    WHEN lower(`Body`) like '%m3%' THEN (SELECT IF(mevisit.Date = NULL,'Not Yet','Done') from mevisit WHERE mevisit.Person_ID = PMP.Person_ID and mevisit.Number like '3' limit 1)
-    WHEN lower(`Body`) like '%m4%' THEN (SELECT IF(mevisit.Date = NULL,'Not Yet','Done') from mevisit WHERE mevisit.Person_ID = PMP.Person_ID and mevisit.Number like '4' limit 1)
-    WHEN lower(`Body`) like '%m5%' THEN (SELECT IF(mevisit.Date = NULL,'Not Yet','Done') from mevisit WHERE mevisit.Person_ID = PMP.Person_ID and mevisit.Number like '5' limit 1)
-    ELSE 'N/A' END 
- ) as 'حالة الزيارة'
+ , '' as 'حالة الزيارة'
 
  , user_notification.Note as 'ملاحظات'
  , user_notification.Pay_ID 
@@ -261,22 +250,24 @@ namespace MyWorkApplication.Classes
                 // " and `User_ID` =  (select UserID from user where IsME = 1 limit 1) "; //28
             if (month != "")     condition += " and Month(user_notification.`Date`) in (" + month + ")";
             if (year != "")      condition += " and Year(user_notification.`Date`) like " + year;
-            if (V_Kind != "")    condition += " and Body like '%-" + V_Kind + "'";
-            if (V_number != "")  condition += " and Body like 'Visit " + V_number + "%'";
+            if (V_Kind != "")    condition += " and (Body like '%-" + V_Kind + "' OR Body like '%-" + V_Kind + " (Solar)')";
+            if (V_number == "M4") condition += " and (Body like 'Visit M4-%' OR Body like 'Visit MFinal-%')";
+            else if (V_number != "") condition += " and Body like 'Visit " + V_number + "-%'";
             if (Street_ID != "") condition += " and w_street.ID = " + Street_ID + " ";
             if (Type_ID != "")   condition += " and MP_Type_ID = " + Type_ID + " ";
             if (seen != "")      condition += " and Seen = " + seen;
             
             q += condition + "  GROUP BY user_notification.ID ORDER BY user_notification.`Date` asc  ";
 
-            var sc = new MySqlCommand(q, Program.MyConn);
-            sc.ExecuteNonQuery();
-            var da = new MySqlDataAdapter(sc);
-            var dt = new DataTable();
-            da.Fill(dt);
-            if (dt.Columns.Contains("حالة الزيارة")) KoboVisitCompletion.PopulateStates(Program.MyConn, dt);
-            Program.MyConn.Close();
-            return dt;
+            using(MySqlConnection connection=new MySqlConnection(Program.ConnectionString))
+            using(MySqlCommand sc=new MySqlCommand(q,connection))
+            using(MySqlDataAdapter da=new MySqlDataAdapter(sc))
+            {
+                connection.Open();
+                DataTable dt=new DataTable();da.Fill(dt);
+                if(dt.Columns.Contains("حالة الزيارة")) KoboVisitCompletion.PopulateStates(connection,dt);
+                return dt;
+            }
         }
          
     }

@@ -102,7 +102,6 @@ namespace MyWorkApplication
             Street_comboBox.ValueMember = "ID";
             Street_comboBox.DataSource = ds.Tables[1];
             Street_comboBox.SelectedIndex = -1;
-            user_mode = true;
         }
 
         private void bind_VisitNotifications(string month, string year, string V_Kind, string V_number, string Street, string Type, string Seen)

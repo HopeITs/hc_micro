@@ -14,6 +14,10 @@ E @'
 ALTER TABLE mevisit ADD Person_ID int,ADD Number varchar(2),ADD Kind varchar(10),ADD Type varchar(10) DEFAULT '',ADD Date date,
 ADD Profit double DEFAULT 0,ADD Ans1 text,ADD Ans2 text,ADD Indicators text,ADD Notes text,ADD Result int DEFAULT 0,ADD Created_By varchar(50),ADD Edited_By varchar(50);
 ALTER TABLE person_microproject ADD Person_ID int,ADD MicroProject_ID int;
+ALTER TABLE microproject ADD MP_ID int,ADD MP_Type_ID int;
+CREATE TABLE microprojecttype(ID int PRIMARY KEY,Name varchar(100));
+INSERT INTO microprojecttype VALUES(1,'Small'),(2,'Agriculture');
+INSERT INTO microproject(ID,MP_ID,MP_Type_ID) VALUES(20,20,1);
 ALTER TABLE visit ADD MicroProject_ID int,ADD Kind varchar(10),ADD Date date;
 ALTER TABLE user_notification ADD MicroProject_ID int,ADD Pay_ID int,ADD User_ID int,ADD Seen tinyint DEFAULT 0,ADD Body varchar(100),ADD Date date;
 ALTER TABLE task_microproject ADD MicroProject_ID int,ADD Task_ID int,ADD State tinyint,ADD Date date;
@@ -34,7 +38,8 @@ VALUES(1701,20,101,'مستفيد','4','o','2026-10-20',1230);
 INSERT INTO task_microproject(ID,MicroProject_ID,Task_ID,State) VALUES(20,20,29,0);
 INSERT INTO user_notification(ID,MicroProject_ID,Pay_ID,User_ID,Seen,Body,Date)
 VALUES(20,20,-21,NULL,0,'Visit MFinal-O','2026-10-01'),(21,20,-21,NULL,0,'Visit Closing-O','2026-10-01'),
-(22,20,-21,NULL,0,'Visit MFinal-O','2027-01-01'),(23,99,-21,NULL,0,'Visit MFinal-O','2026-10-01');
+(22,20,-21,NULL,0,'Visit MFinal-O','2027-01-01'),(23,99,-21,NULL,0,'Visit MFinal-O','2026-10-01'),
+(24,20,-21,NULL,0,'Visit MFinal-O','2025-01-01');
 '@
 $catalog=Get-Content (Join-Path $PSScriptRoot '../MyWorkApplication/KoboQuestionCatalog.json') -Raw -Encoding UTF8|ConvertFrom-Json
 $uid='a4bFkLTC2iRwht3vkTdbuo'
@@ -74,11 +79,12 @@ type.GetMethod("PopulateStates").Invoke(null,new object[]{c,d});if((string)d.Row
 if((Q 'SELECT Profit FROM mevisit WHERE ID=1230').Rows[0][0] -ne 123.5){throw 'Net profit was not written to the normal visit'}
 if((Q 'SELECT COUNT(*) FROM mevisit_answer WHERE Visit_ID=1230 AND Answer_ID=901').Rows[0][0] -ne 1){throw 'Verified answers were not stored in the normal answer table'}
 if((Q 'SELECT Seen FROM user_notification WHERE ID=20').Rows[0][0] -ne 1){throw 'Final reminder was not completed'}
-if((Q 'SELECT SUM(Seen) FROM user_notification WHERE ID IN(21,22,23)').Rows[0][0] -ne 0){throw 'Closing, future, or other-project reminders were changed'}
+if((Q 'SELECT SUM(Seen) FROM user_notification WHERE ID IN(21,22,23,24)').Rows[0][0] -ne 0){throw 'Closing, other-cycle, or other-project reminders were changed'}
 if((Q 'SELECT State FROM task_microproject WHERE ID=20').Rows[0][0] -ne 1){throw 'The existing task was not completed'}
 [KoboParityInvoke]::States($completion,$Connection)
 $t=$Connection.BeginTransaction()
-try{[KoboParityInvoke]::Save($projection,$Connection,$t,$uid,$json);$t.Commit()}catch{$t.Rollback();throw}finally{$t.Dispose()}
+try{[KoboParityInvoke]::Save($projection,$Connection,$t,$uid,$json);[KoboParityInvoke]::Complete($completion,$Connection,$t);$t.Commit()}catch{$t.Rollback();throw}finally{$t.Dispose()}
+if((Q 'SELECT Seen FROM user_notification WHERE ID=24').Rows[0][0] -ne 0){throw 'Re-sync must not consume an older reminder after completing the current one'}
 if((Q 'SELECT COUNT(*) FROM mevisit_answer WHERE Visit_ID=1230').Rows[0][0] -ne 1){throw 'Repeat writes duplicated answers'}
 $savedNotes=[string](Q 'SELECT Notes FROM mevisit WHERE ID=1230').Rows[0][0]
 E "UPDATE mevisit SET Notes='Local correction' WHERE ID=1230"
@@ -132,10 +138,7 @@ E @'
 ALTER TABLE `user` ADD IsVisitor tinyint DEFAULT 0;
 ALTER TABLE visit_user ADD Visit_ID int,ADD User_ID int;
 ALTER TABLE mevisit_user ADD Visit_ID int,ADD User_ID int;
-ALTER TABLE microproject ADD MP_ID int,ADD MP_Type_ID int;
-CREATE TABLE microprojecttype(ID int PRIMARY KEY,Name varchar(100));
-INSERT INTO microprojecttype VALUES(1,'Small'),(2,'Agriculture');
-INSERT INTO microproject(ID,MP_ID,MP_Type_ID) VALUES(20,20,1),(21,21,2);
+INSERT INTO microproject(ID,MP_ID,MP_Type_ID) VALUES(21,21,2);
 INSERT INTO `user`(ID,UserID,UserName,IsVisitor) VALUES(10,10,'A',1),(20,20,'B',1),(30,30,'NotVisitor',0);
 INSERT INTO visit(ID,MicroProject_ID,Kind,Date) VALUES(201,20,'O-op','2026-10-20'),(202,21,'O-op','2026-10-20'),(203,20,'O-cl','2026-10-20');
 INSERT INTO visit_user(ID,Visit_ID,User_ID) VALUES(201,201,10),(202,201,20),(203,201,10),(204,202,30);
@@ -158,3 +161,27 @@ $small=Stats 'Small';$agriculture=Stats 'Agriculture'
 if($small.Tables[2].Rows[0]['total mevisit'] -ne 2 -or $agriculture.Tables[2].Rows[0]['total mevisit'] -ne 1){throw 'Project filters must use explicit Kobo project, not multiply a person across projects'}
 if($small.Tables[1].Rows[0]['total visit'] -ne 2 -or $agriculture.Tables[1].Rows[0]['total visit'] -ne 1){throw 'Opening/closing project filters must agree with monitoring project filters'}
 'Visitor statistics database checks passed: unique visits/participants, project filters, IsVisitor policy, and Kobo isolated records.'
+E @'
+INSERT INTO user_notification(ID,MicroProject_ID,Pay_ID,User_ID,Seen,Body,Date) VALUES
+(25,21,-21,NULL,0,'Visit M1-O','2026-10-25'),
+(26,30,-21,NULL,0,'Visit M1-O (Solar)','2026-10-25'),
+(27,30,-21,NULL,0,'Visit M1-O','2026-10-25'),
+(28,40,-21,NULL,0,'Visit Opening-O','2026-10-25'),
+(29,50,-21,NULL,0,'Visit M1-O','2026-10-25');
+INSERT INTO task_microproject(ID,MicroProject_ID,Task_ID,State) VALUES(25,21,26,0),(28,40,25,0),(29,50,26,0);
+'@
+$countBefore=(Q 'SELECT COUNT(*) FROM user_notification').Rows[0][0]
+$apply=$completion.GetMethod('Apply');$opening=$completion.GetMethod('ApplyOpening')
+$t=$Connection.BeginTransaction()
+try{
+    $apply.Invoke($null,@($Connection.PSObject.BaseObject,$t.PSObject.BaseObject,21,'o','1','monitoring',[datetime]'2026-10-20','general'))|Out-Null
+    $apply.Invoke($null,@($Connection.PSObject.BaseObject,$t.PSObject.BaseObject,30,'o','1','monitoring',[datetime]'2026-10-20','energy'))|Out-Null
+    $apply.Invoke($null,@($Connection.PSObject.BaseObject,$t.PSObject.BaseObject,50,'o','1','monitoring',[datetime]'2026-10-20','agriculture'))|Out-Null
+    $opening.Invoke($null,@($Connection.PSObject.BaseObject,$t.PSObject.BaseObject,40,'O-op',[datetime]'2026-10-20','general'))|Out-Null
+    $t.Commit()
+}catch{$t.Rollback();throw}finally{$t.Dispose()}
+if((Q 'SELECT SUM(Seen) FROM user_notification WHERE ID IN(25,26,28)').Rows[0][0] -ne 3){throw 'Early, solar, and opening visits must complete their own reminder'}
+if((Q 'SELECT SUM(Seen) FROM user_notification WHERE ID IN(27,29)').Rows[0][0] -ne 0){throw 'Solar completion must not close general reminders; agriculture must remain untouched'}
+if((Q 'SELECT COUNT(*) FROM user_notification').Rows[0][0] -ne $countBefore){throw 'Sync must preserve the existing loan-based schedule, without generating duplicates'}
+if((Q 'SELECT SUM(State) FROM task_microproject WHERE ID IN(25,28)').Rows[0][0] -ne 2){throw 'Existing opening/monitoring tasks must complete'}
+'Notification database checks passed: early completion, stable repeat sync, solar separation, existing tasks and schedule preservation.'
