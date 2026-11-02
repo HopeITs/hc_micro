@@ -307,19 +307,7 @@ namespace MyWorkApplication.Visit_Forms
 
         public DataSet Get_Visits_Statistics(string FromDate, string ToDate, string Type)
         {
-            Program.buildConnection();
-            MySqlCommand sc = new MySqlCommand();
-            sc.Parameters.AddWithValue("@FromDate", FromDate);
-            sc.Parameters.AddWithValue("@ToDate", ToDate);
-            sc.Parameters.AddWithValue("@Type", Type);
-            string query = " CALL `visit_user_statistics`(@FromDate, @ToDate, @Type); ";
-            sc.CommandText = query;
-            sc.Connection = Program.MyConn;
-            MySqlDataAdapter da = new MySqlDataAdapter(sc);
-            DataSet ds = new DataSet();
-            da.Fill(ds);
-            Program.MyFirstConn.Close();
-            return ds;
+            return Classes.VisitorStatistics.Read(Program.ConnectionString,FromDate,ToDate,Type);
         }
 
         private string Check_Conditions(

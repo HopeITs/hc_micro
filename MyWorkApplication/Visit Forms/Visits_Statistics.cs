@@ -5,6 +5,7 @@ using MyWorkApplication.Properties;
 using System;
 using System.Data;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DataTable = System.Data.DataTable;
 
@@ -30,6 +31,9 @@ namespace MyWorkApplication.Visit_Forms
         string Date_condition = "";
         string beginDate, endDate, type;
         bool user_mode;
+        private bool statisticsLoading;
+        private int statisticsRequest;
+        private string requestedFrom,requestedTo,requestedType;
 
         private void Visits_Statistics_Load(object sender, EventArgs e)
         {
@@ -78,13 +82,11 @@ namespace MyWorkApplication.Visit_Forms
         {
             string query = "";
             query += "select ID,Name from microprojecttype order by ID ASC;"; //0  
-            Program.buildConnection();
-            MySqlCommand sc = new MySqlCommand(query, Program.MyConn);
-            sc.ExecuteNonQuery();
-            var da = new MySqlDataAdapter(sc);
             DataSet ds = new DataSet();
-            da.Fill(ds);
-            Program.MyConn.Close();
+            using(MySqlConnection connection=new MySqlConnection(Program.ConnectionString))
+            using(MySqlCommand sc=new MySqlCommand(query,connection))
+            using(MySqlDataAdapter da=new MySqlDataAdapter(sc))
+            { connection.Open();da.Fill(ds); }
 
             Type_comboBox.DataSource = null;
             Type_comboBox.DisplayMember = "Name";
@@ -93,9 +95,37 @@ namespace MyWorkApplication.Visit_Forms
             Type_comboBox.SelectedIndex = -1;
         }
 
-        private void bind(string beginDate, string endDate, string Type)
+        private async Task bind(string beginDate, string endDate, string Type)
         {
-            DataSet ds = v.Get_Visits_Statistics(beginDate, endDate, Type);
+            requestedFrom=beginDate;requestedTo=endDate;requestedType=Type;statisticsRequest++;
+            if(statisticsLoading) return;
+            statisticsLoading=true;UseWaitCursor=true;
+            try
+            {
+                while(!IsDisposed && !Disposing)
+                {
+                    int version=statisticsRequest;
+                    string from=requestedFrom,to=requestedTo,type=requestedType,connection=Program.ConnectionString;
+                    DataSet ds;
+                    try { ds=await Task.Run(()=>VisitorStatistics.Read(connection,from,to,type)); }
+                    catch { if(version!=statisticsRequest) continue;throw; }
+                    if(IsDisposed || Disposing) return;
+                    if(connection!=Program.ConnectionString) return;
+                    if(version!=statisticsRequest) continue;
+                    ApplyStatistics(ds);break;
+                }
+            }
+            catch(Exception ex)
+            {
+                if(!IsDisposed && !Disposing)
+                    MessageBox.Show(this,"تعذر تحميل إحصائيات الزوار. يرجى التحقق من اتصال قاعدة البيانات وإعادة المحاولة."+
+                        Environment.NewLine+ex.GetBaseException().Message,"إحصائيات الزوار",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+            finally { statisticsLoading=false;if(!IsDisposed && !Disposing) UseWaitCursor=false; }
+        }
+
+        private void ApplyStatistics(DataSet ds)
+        {
 
             bs.DataSource = ds.Tables[0];
             Search_DataGridView.ColumnHeadersVisible = false;
@@ -219,8 +249,9 @@ namespace MyWorkApplication.Visit_Forms
             NumOfRows1.Text = Search_DataGridView.Rows.Count.ToString();
         }
 
-        private void DateFrom_dateTimePicker_ValueChanged(object sender, EventArgs e)
+        private async void DateFrom_dateTimePicker_ValueChanged(object sender, EventArgs e)
         {
+            if(!user_mode) return;
             try
             {
                 if (DateFrom_dateTimePicker.Value > DateTo_dateTimePicker.Value)
@@ -236,7 +267,7 @@ namespace MyWorkApplication.Visit_Forms
                 beginDate = beg.Year + "/" + beg.Month + "/" + beg.Day;
                 endDate = end.Year + "/" + end.Month + "/" + end.Day;
 
-                bind(beginDate, endDate, Type_comboBox.Text);
+                await bind(beginDate, endDate, Type_comboBox.Text);
             }
             catch (Exception ex)
             {
@@ -244,11 +275,11 @@ namespace MyWorkApplication.Visit_Forms
             }
         }
 
-        private void refreshToolStripMenuItem_Click(object sender, EventArgs e)
+        private async void refreshToolStripMenuItem_Click(object sender, EventArgs e)
         {
             try
             {
-                bind(beginDate, endDate, Type_comboBox.Text);
+                await bind(beginDate, endDate, Type_comboBox.Text);
             }
             catch (Exception ex)
             {
@@ -401,12 +432,12 @@ namespace MyWorkApplication.Visit_Forms
         }
         #endregion
 
-        private void Type_comboBox_SelectedValueChanged(object sender, EventArgs e)
+        private async void Type_comboBox_SelectedValueChanged(object sender, EventArgs e)
         {
             try
             {
                 if (user_mode)
-                    bind(beginDate, endDate, Type_comboBox.Text);
+                    await bind(beginDate, endDate, Type_comboBox.Text);
             }
             catch (Exception ex)
             {

@@ -373,6 +373,7 @@
     <Compile Include="Classes\KoboVisitResults.cs" />
     <Compile Include="Classes\KoboLegacyVisitContent.cs" />
     <Compile Include="Classes\KoboVisitCompletion.cs" />
+    <Compile Include="Classes\VisitorStatistics.cs" />
     <Compile Include="Classes\KoboSync.cs" />
     <Compile Include="Classes\PasswordHelper.cs" />
     <Compile Include="Classes\Purchasing.cs" />

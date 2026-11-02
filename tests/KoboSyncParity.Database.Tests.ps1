@@ -128,3 +128,33 @@ try{
     if((Q 'SELECT Sync_Status FROM kobo_submission WHERE ID=1702').Rows[0][0] -ne 'review_replaced'){throw 'Skipped old source must not be counted'}
 }finally{$t.Rollback();$t.Dispose()}
 'Kobo latest-source database checks passed: both arrival orders, one visit, retained audit, and manual-edit protection.'
+E @'
+ALTER TABLE `user` ADD IsVisitor tinyint DEFAULT 0;
+ALTER TABLE visit_user ADD Visit_ID int,ADD User_ID int;
+ALTER TABLE mevisit_user ADD Visit_ID int,ADD User_ID int;
+ALTER TABLE microproject ADD MP_ID int,ADD MP_Type_ID int;
+CREATE TABLE microprojecttype(ID int PRIMARY KEY,Name varchar(100));
+INSERT INTO microprojecttype VALUES(1,'Small'),(2,'Agriculture');
+INSERT INTO microproject(ID,MP_ID,MP_Type_ID) VALUES(20,20,1),(21,21,2);
+INSERT INTO `user`(ID,UserID,UserName,IsVisitor) VALUES(10,10,'A',1),(20,20,'B',1),(30,30,'NotVisitor',0);
+INSERT INTO visit(ID,MicroProject_ID,Kind,Date) VALUES(201,20,'O-op','2026-10-20'),(202,21,'O-op','2026-10-20'),(203,20,'O-cl','2026-10-20');
+INSERT INTO visit_user(ID,Visit_ID,User_ID) VALUES(201,201,10),(202,201,20),(203,201,10),(204,202,30);
+INSERT INTO mevisit_user(ID,Visit_ID,User_ID) VALUES(201,1230,10),(202,1230,20);
+INSERT INTO person_microproject(ID,MicroProject_ID,Person_ID,PersonType) VALUES(21,21,101,'مستفيد'),(22,21,202,'شريك');
+INSERT INTO mevisit(ID,Person_ID,Number,Kind,Date) VALUES(1231,202,'1','o','2026-10-20');
+INSERT INTO kobo_submission(ID,Kobo_Root_UUID,Kobo_Form_ID,Kobo_Form_Name,Raw_JSON,Sync_Status,Kobo_Is_Deleted,Local_Table_Name,Local_Record_ID,Created_At)
+VALUES(1703,'isolated-statistics','a4bFkLTC2iRwht3vkTdbuo','Statistics test','{}','local_inserted',0,'kobo_monitoring_record',1703,'2026-10-20');
+INSERT INTO kobo_monitoring_record(Submission_ID,MicroProject_ID,Person_ID,Person_Role,Visit_Number,Visit_Kind,Visit_Date)
+VALUES(1703,20,101,'مستفيد','','o','2026-10-20');
+INSERT INTO kobo_visit_visitor(Submission_ID,Visitor_Order,Kobo_Name,Display_Name,User_ID) VALUES(1703,1,'A','A',10);
+'@
+$statistics=$app.GetType('MyWorkApplication.Classes.VisitorStatistics',$true)
+$read=$statistics.GetMethods()|Where-Object {$_.Name -eq 'Read' -and $_.GetParameters().Count -eq 4 -and $_.GetParameters()[0].ParameterType.Name -eq 'MySqlConnection'}
+function Stats($filter){return $read.Invoke($null,@($Connection.PSObject.BaseObject,[datetime]'2026-10-01',[datetime]'2026-11-01',$filter))}
+$all=Stats ''
+if($all.Tables[1].Rows[0]['total visit'] -ne 3 -or $all.Tables[2].Rows[0]['total mevisit'] -ne 3){throw 'Statistics must count each visit once, including unassigned and isolated visits'}
+if($all.Tables[0].Rows.Count -ne 2 -or $all.Tables[0].Rows[0]['مجموع الزيارات'] -ne 3){throw 'Visitor statistics must retain IsVisitor filter and deduplicate participants'}
+$small=Stats 'Small';$agriculture=Stats 'Agriculture'
+if($small.Tables[2].Rows[0]['total mevisit'] -ne 2 -or $agriculture.Tables[2].Rows[0]['total mevisit'] -ne 1){throw 'Project filters must use explicit Kobo project, not multiply a person across projects'}
+if($small.Tables[1].Rows[0]['total visit'] -ne 2 -or $agriculture.Tables[1].Rows[0]['total visit'] -ne 1){throw 'Opening/closing project filters must agree with monitoring project filters'}
+'Visitor statistics database checks passed: unique visits/participants, project filters, IsVisitor policy, and Kobo isolated records.'
