@@ -433,6 +433,7 @@
     <Compile Include="Controls\Selection Wrappers\ListSelectionWrapper.cs" />
     <Compile Include="Controls\Selection Wrappers\ObjectSelectionWrapper.cs" />
     <Compile Include="Classes\TasksOfProjects.cs" />
+    <Compile Include="Classes\TaskBoardData.cs" />
     <Compile Include="Controls\UserControlMenu.cs">
       <SubType>UserControl</SubType>
     </Compile>

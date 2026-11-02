@@ -22,20 +22,11 @@ namespace MyWorkApplication
         private int col_index;
 
         private readonly List<int> Communication_IDs = new List<int>();
-        private string condition = "";
         private readonly ImageConverter converter = new ImageConverter();
         private DataGridViewColumnSelector cs;
         private string direction = "asc";
 
-        private readonly string from = @" from `task_microproject` TMP
- LEFT outer join `person_microproject` PMP on TMP.MicroProject_ID = PMP.MicroProject_ID
- LEFT outer join `microproject` MP on PMP.MicroProject_ID = MP.MP_ID 
- LEFT outer join `microproject_state` mps on mps.MicroProject_ID = MP.MP_ID
- LEFT outer join `state` on state.ID = mps.State_ID  
- LEFT outer join `person` P1 on P1.P_ID = PMP.Person_ID
- LEFT outer join `loan` L on L.MicroProject_ID = MP.MP_ID
- LEFT outer join `donor` on donor.ID = MP.MP_Donor 
- LEFT outer join `microprojecttype` on microprojecttype.ID = MP.MP_Type_ID ";
+
 
         private readonly Image img = Resources.OK24;
         private Log l;
@@ -49,10 +40,11 @@ namespace MyWorkApplication
         private DataRow SelectedDataRow;
         private DataTable tasks_users_dt;
         private TasksOfProjects TasksOfProjects;
-        private int tick;
         private UserNotification u;
         private string taskType = "";
         private bool user_mode;
+        private bool taskLoading,lookupsBound;
+        private int taskRequest;
         private string ApplicationState = "";
         public TaskBoard_Form(MainForm main_form)
         {
@@ -99,7 +91,7 @@ namespace MyWorkApplication
         }
 
 
-        private void TaskType_comboBox_SelectedIndexChanged(object sender, EventArgs e)
+        private async void TaskType_comboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
             try
             {
@@ -108,12 +100,12 @@ namespace MyWorkApplication
                     if (TaskType_comboBox.SelectedIndex == 0)
                     {
                         taskType = "a";
-                        bind_a_tasks(null);
+                        await ReloadTasksAsync();
                     }
                     else if (TaskType_comboBox.SelectedIndex == 1)
                     {
                         taskType = "f";
-                        bind_f_tasks(null);
+                        await ReloadTasksAsync();
                     }
                 }
             }
@@ -123,45 +115,25 @@ namespace MyWorkApplication
             }
         }
 
-        private void Bind_All_ComboBoxes()
+        private void Bind_All_ComboBoxes(DataTable donors,DataTable types)
         {
-            string query = "";
-            query += "SELECT ID, Name_abb from `donor` ORDER BY Name ASC;"; //0 
-            query += "SELECT ID, Name from `microprojecttype` ORDER BY ID ASC;"; //1 
-
-            Program.buildConnection();
-            MySqlCommand sc = new MySqlCommand(query, Program.MyConn);
-            sc.ExecuteNonQuery();
-            var da = new MySqlDataAdapter(sc);
-            DataSet combo_ds = new DataSet();
-            da.Fill(combo_ds);
-            Program.MyConn.Close();
-
-            // بدنا نضيف سطر فاضي قبل الداتا //
-            DataRow row = combo_ds.Tables[0].NewRow();
-            row[0] = -1;
-            row[1] = "";
-            combo_ds.Tables[0].Rows.InsertAt(row, 0);
-            row = combo_ds.Tables[1].NewRow();
-            row[0] = -1;
-            row[1] = "";
-            combo_ds.Tables[1].Rows.InsertAt(row, 0);
-
-            f05_Donor_comboBox.DisplayMember = "Name_abb";
-            f05_Donor_comboBox.ValueMember = "ID";
-            f05_Donor_comboBox.DataSource = combo_ds.Tables[0];
-            f05_Donor_comboBox.SelectedIndex = -1;
-
-            f06_Type_comboBox.DisplayMember = "Name";
-            f06_Type_comboBox.ValueMember = "ID";
-            f06_Type_comboBox.DataSource = combo_ds.Tables[1];
-            f06_Type_comboBox.SelectedIndex = -1;
+            bool previous=user_mode;user_mode=false;
+            try
+            {
+                DataRow row=donors.NewRow();row[0]=-1;row[1]="";donors.Rows.InsertAt(row,0);
+                row=types.NewRow();row[0]=-1;row[1]="";types.Rows.InsertAt(row,0);
+                f05_Donor_comboBox.DisplayMember="Name_abb";f05_Donor_comboBox.ValueMember="ID";
+                f05_Donor_comboBox.DataSource=donors;f05_Donor_comboBox.SelectedIndex=-1;
+                f06_Type_comboBox.DisplayMember="Name";f06_Type_comboBox.ValueMember="ID";
+                f06_Type_comboBox.DataSource=types;f06_Type_comboBox.SelectedIndex=-1;
+                lookupsBound=true;
+            }
+            finally { user_mode=previous; }
         }
 
-        private void Fill_User_Names(string tasktype)
+        private void Fill_User_Names(string tasktype,DataTable users)
         {
-            tasks_users_dt = new DataTable();
-            tasks_users_dt = TasksOfProjects.Get_Tasks_Users();
+            tasks_users_dt = users;
 
             if (taskType == "f")
             {
@@ -229,92 +201,56 @@ namespace MyWorkApplication
             }
         }
 
-        private void timer1_Tick(object sender, EventArgs e)
+        private async void timer1_Tick(object sender,EventArgs e)
         {
+            timer1.Stop();
+            await ReloadTasksAsync();
+        }
+
+        private async System.Threading.Tasks.Task ReloadTasksAsync()
+        {
+            taskRequest++;
+            if(taskLoading) return;
+            taskLoading=true;UseWaitCursor=true;
+            MP_dataGridView.Enabled=false;Filters_tableLayoutPanel.Enabled=false;
+            bool applied=false;
             try
             {
-                if (tick == 0)
+                while(!IsDisposed && !Disposing)
                 {
-                    tick++;
-                    //first time
-                    if (taskType == "f") bind_f_tasks(null);
-                    else if (taskType == "a") bind_a_tasks(null);
-
-                    Fill_User_Names(taskType);
-                    Bind_All_ComboBoxes();
-
-                }
-                else
-                {
-                    timer1.Stop();
+                    int version=taskRequest;
+                    string mode=taskType,connection=Program.ConnectionString;
+                    DataSet data;
+                    try { data=await System.Threading.Tasks.Task.Run(()=>TaskBoardData.Load(connection,mode)); }
+                    catch { if(version!=taskRequest) continue;throw; }
+                    if(IsDisposed || Disposing || connection!=Program.ConnectionString) return;
+                    if(version!=taskRequest) continue;
+                    if(!lookupsBound) Bind_All_ComboBoxes(data.Tables[2],data.Tables[3]);
+                    Fill_User_Names(mode,data.Tables[1]);
+                    if(mode=="f") bind_f_tasks(data.Tables[0]);else bind_a_tasks(data.Tables[0]);
+                    MP_idTxtBox_TextChanged(this,EventArgs.Empty);
+                    applied=true;
+                    break;
                 }
             }
-            catch (Exception ex)
+            catch(Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                if(!IsDisposed && !Disposing) MessageBox.Show(this,ex.GetBaseException().Message,"Error",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                taskLoading=false;
+                if(!IsDisposed && !Disposing)
+                {
+                    UseWaitCursor=false;MP_dataGridView.Enabled=true;Filters_tableLayoutPanel.Enabled=true;
+                    if(applied) State_comboBox_SelectedIndexChanged(this,EventArgs.Empty);
+                }
             }
         }
 
         private void bind_f_tasks(DataTable dt)
         {
-            var orderBy_column = "";
-            var orderBy = "";
-
-            if (dt != null)
-            {
-                MySS.dt = new DataTable();
-                MySS.dt = dt;
-            }
-            else
-            {
-                orderBy = " order by mps.State_ID ASC ";
-                Program.buildConnection();
-
-                var query = @"SELECT PMP.MicroProject_ID as 'رقم المشروع'
-,GROUP_CONCAT(DISTINCT CONCAT(P_FirstName,' ', P_LastName,' ابن/ة ',P_FatherName)) as 'المستفيد'
-,P_Mobile as 'الموبايل'
-,MP.MP_Name as 'اسم المشروع'
-,state.Name_ar AS 'حالة المشروع'
-,donor.Name_abb AS 'الجهة الممولة'
-,microprojecttype.Name AS 'نوع المشروع' 
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 3 limit 1)AS 'القصة انكليزي'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 4 limit 1)AS 'تدقيق القصة'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 7 limit 1)AS 'صورة شخصية'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 11 limit 1)AS 'توقيع العقود'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 13 limit 1)AS 'طلب المشتريات'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 15 limit 1)AS 'تصوير المشتريات'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 16 limit 1)AS 'مشتريات'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 17 limit 1)AS 'تسليم كامل المبلغ و تحديد الأقساط'
-,L.Loan_DateTaken as 'تاريخ بداية المشروع'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 19 limit 1)AS 'تصوير بعد افتتاح المشروع'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 21 limit 1)AS 'Map Location'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 20 limit 1)AS 'Web'
-
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 25 limit 1)AS 'Opening Visit'
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 47 limit 1)AS 'تصوير أثناء العمل'
-
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 26 limit 1)AS 'M1'
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 27 limit 1)AS 'M2'
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 28 limit 1)AS 'M3'
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 29 limit 1)AS 'MFinal'
-
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 31 limit 1)AS 'Clearance'
-,(SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 48 limit 1)AS 'تصوير الزيارة الختامية'
-
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 36 limit 1)AS 'Video Captured'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 37 limit 1)AS 'Video Edited'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 38 limit 1)AS 'Video Uploaded'
-
-,PMP.Person_ID as 'رقم المستفيد'
-" + from;
-                condition = " where State_ID in (1, 4, 5, 7, 8) and Current_State = 1 ";
-                query += condition;
-                query += " Group By PMP.MicroProject_ID ";
-                query += orderBy;
-                MySS.da = new MySqlDataAdapter(query, Program.MyConn);
-                MySS.dt = new DataTable();
-                MySS.da.Fill(MySS.dt);
-            }
+            MySS.dt=dt;
 
             Filters_tableLayoutPanel.Visible = false;
             
@@ -343,48 +279,7 @@ namespace MyWorkApplication
         }
         private void bind_a_tasks(DataTable dt)
         {
-            var orderBy_column = "";
-            var orderBy = "";
-
-            if (dt != null)
-            {
-                MySS.dt = new DataTable();
-                MySS.dt = dt;
-            }
-            else
-            {
-                orderBy = " order by PMP.MicroProject_ID desc ";
-                Program.buildConnection();
-
-                //اضافة تاريخ وموعد الزيارة
-                var query = @"SELECT PMP.MicroProject_ID as 'رقم المشروع'
-,GROUP_CONCAT(DISTINCT CONCAT(P_FirstName,' ', P_LastName,' ابن/ة ',P_FatherName)) as 'المستفيد'
-,P_Mobile as 'الموبايل'
-,MP.MP_Name as 'اسم المشروع'
-,state.Name_ar AS 'حالة المشروع'
-,donor.Name_abb AS 'الجهة الممولة'
-, microprojecttype.Name AS 'نوع المشروع' 
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 39 limit 1)AS 'الطائفة'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 40 limit 1)AS 'المفتاحيين'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 41 limit 1)AS 'أشخاص مهمين'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 42 limit 1)AS 'تحديد موعد الزيارة'
- 
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 43 limit 1)AS 'زيارة المنزل'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 44 limit 1)AS 'زيارة المحل'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 45 limit 1)AS 'اجتماع الفريق'
-,( SELECT State From `task_microproject` where MicroProject_ID = PMP.MicroProject_ID and Task_ID = 46 limit 1)AS 'اجتماع اللجنة'
-, MP_DateOfRequest as 'تاريخ التقديم'
-
-,PMP.Person_ID as 'رقم المستفيد'
-" + from;
-                condition = " where Current_State = 1 ";
-                query += condition;
-                query += " Group By PMP.MicroProject_ID ";
-                query += orderBy;
-                MySS.da = new MySqlDataAdapter(query, Program.MyConn);
-                MySS.dt = new DataTable();
-                MySS.da.Fill(MySS.dt);
-            }
+            MySS.dt=dt;
 
             Filters_tableLayoutPanel.Visible = false;
             MP_dataGridView.DataSource = null;
@@ -411,25 +306,13 @@ namespace MyWorkApplication
 
         private void count_by_projects()
         {
-            /////////////////////////////////
-            var s = new StringBuilder();
-            s.Append("select MP_ID from `microproject` where MP_ID in ");
-            s.Append("(");
-            s.Append("select PMP.MicroProject_ID " + from + condition);
-            s.Append(")");
-            /////////////////////////////////
-
-            Program.buildConnection();
-            //count rows
-            var sel = "select count(DISTINCT MP_ID) from (" + s + ") as count";
-            var sc = new MySqlCommand(sel, Program.MyConn);
-            Counter_textBox.Text = sc.ExecuteScalar().ToString();
-            MP_dataGridView.ColumnHeadersVisible = true;
-            Program.MyConn.Close();
+            Counter_textBox.Text=MySS.dt==null?"0":MySS.dt.Rows.Count.ToString();
+            MP_dataGridView.ColumnHeadersVisible=true;
         }
 
         private void ConvertCellsToCheckBox_Color()
         {
+            if(PicArr==null) PicArr=(byte[])converter.ConvertTo(img,typeof(byte[]));
             MP_dataGridView.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
             int lastcolumnindex = MP_dataGridView.ColumnCount - 1;
 
@@ -490,7 +373,6 @@ namespace MyWorkApplication
                             else
                             {
                                 cell = new DataGridViewImageCell();
-                                PicArr = (byte[])converter.ConvertTo(img, typeof(byte[]));
                                 cell.Value = PicArr;
                                 MP_dataGridView.Rows[k].Cells[j + 1] = cell;
                                 MP_dataGridView.Rows[k].Height = 36;
@@ -593,7 +475,6 @@ namespace MyWorkApplication
                             else
                             {
                                 cell = new DataGridViewImageCell();
-                                PicArr = (byte[])converter.ConvertTo(img, typeof(byte[]));
                                 cell.Value = PicArr;
                                 MP_dataGridView.Rows[k].Cells[j + 1] = cell;
                                 MP_dataGridView.Rows[k].Height = 36;
@@ -640,17 +521,13 @@ namespace MyWorkApplication
 
         }
 
-        private void Refresh_button_Click(object sender, EventArgs e)
+        private async void Refresh_button_Click(object sender, EventArgs e)
         {
             try
             {
                 save_visible_columns();
-                if (taskType == "f")
-                    bind_f_tasks(null);
-                else if (taskType == "a")
-                    bind_a_tasks(null);
+                await ReloadTasksAsync();
 
-                MP_idTxtBox_TextChanged(sender, e);
             }
             catch (Exception ex)
             {
@@ -732,6 +609,7 @@ namespace MyWorkApplication
         private string[] arr_str;
         private void save_visible_columns()
         { 
+            if(taskLoading || MP_dataGridView.Columns.Count==0) return;
             // Save visibility as 1/0
             var values = MP_dataGridView.Columns
                 .Cast<DataGridViewColumn>()
@@ -855,6 +733,8 @@ namespace MyWorkApplication
         }
         private void State_comboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
+            if(!user_mode || taskLoading || MP_dataGridView.DataSource==null) return;
+            CurrencyManager currencyManager1=null;
             try
             {
                 var s = new StringBuilder();
@@ -1019,7 +899,8 @@ namespace MyWorkApplication
                         }
                 }
 
-                var currencyManager1 = (CurrencyManager)BindingContext[MP_dataGridView.DataSource];
+                currencyManager1 = BindingContext[MP_dataGridView.DataSource] as CurrencyManager;
+                if(currencyManager1==null) return;
                 currencyManager1.SuspendBinding();
 
                 // Make all rows visible
@@ -1058,12 +939,12 @@ namespace MyWorkApplication
 
                 Counter_textBox.Text = MP_dataGridView.Rows.GetRowCount(DataGridViewElementStates.Visible).ToString();
 
-                currencyManager1.ResumeBinding();
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            finally { if(currencyManager1!=null) currencyManager1.ResumeBinding(); }
         }
         #endregion
 
