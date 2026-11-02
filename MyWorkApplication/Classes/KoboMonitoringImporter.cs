@@ -38,6 +38,16 @@ namespace MyWorkApplication.Classes
                     {
                         visitors.Load(true);
                         stages.Load();
+                        using (MySqlConnection schema = new MySqlConnection(Program.ConnectionString))
+                        {
+                            schema.Open();
+                            try { Query(schema, null, "SELECT Legacy_Content_Hash,Legacy_Profit_Known,Legacy_Answers_Complete FROM kobo_monitoring_record LIMIT 0"); }
+                            catch (MySqlException ex)
+                            {
+                                if (ex.Number != 1054) throw;
+                                throw new InvalidOperationException("يلزم تطبيق Kobo_Release_Upgrade.sql على قاعدة البيانات الحالية قبل استيراد إجابات الزيارات. لم يتم تعديل الزيارات.", ex);
+                            }
+                        }
                         loaded = true;
                     }
                     ImportRow(row, result);
@@ -61,9 +71,10 @@ namespace MyWorkApplication.Classes
                         }
                         catch (Exception registerError) { reviewError = " Review queue: " + registerError.Message + " Apply KoboSyncConflicts_Upgrade.sql if missing."; }
                     }
-                    submissions.Mark_Local_Import_Error(Convert.ToInt32(row["ID"]), ex.Message + reviewError);
+                    string message=KoboSyncUserMessages.ImportError(row,ex);
+                    submissions.Mark_Local_Import_Error(Convert.ToInt32(row["ID"]), message + Environment.NewLine + "Technical details: " + ex.Message + reviewError);
                     result.ErrorCount++;
-                    result.ErrorMessages += row["Kobo_Form_Name"] + " [" + row["Kobo_Submission_ID"] + "]: " + ex.Message + Environment.NewLine;
+                    result.ErrorMessages += message + Environment.NewLine;
                     if (!loaded) break;
                 }
             }
@@ -106,8 +117,8 @@ namespace MyWorkApplication.Classes
                 {
                     try
                     {
-                        if (KoboConflictImport.Before(connection, transaction, submissionId))
-                        { transaction.Commit(); return; }
+                        if(Query(connection,transaction,"SELECT MP_ID FROM microproject WHERE MP_ID=@p FOR UPDATE","@p",project).Rows.Count==0)
+                            throw new InvalidOperationException(KoboSyncUserMessages.MissingProject(project,connection.Database));
                         DataTable relationships = Query(connection, transaction, @"SELECT DISTINCT pmp.Person_ID, pmp.PersonType,
 p.P_FirstName, p.P_LastName, p.P_FatherName
 FROM person_microproject pmp LEFT JOIN person p ON p.P_ID=pmp.Person_ID
@@ -118,7 +129,8 @@ WHERE pmp.MicroProject_ID = @project", "@project", project);
                         DataTable projects = Query(connection, transaction, @"SELECT DISTINCT MicroProject_ID
 FROM person_microproject WHERE Person_ID = @person", "@person", person);
                         bool isolated = KoboMonitoringIdentity.RequiresProjectIsolation(projects, project);
-                        if (!isolated) KoboConflictImport.PrepareReplacement(connection, transaction, submissionId, project, person, number, kind, date);
+                        if (KoboConflictImport.UseLatest(connection, transaction, submissionId, project, person, number, kind, date, category, row["Raw_JSON"].ToString()))
+                        { transaction.Commit(); return; }
                         DataTable link = Query(connection, transaction, @"SELECT Local_Table_Name, Local_Record_ID
 FROM kobo_submission WHERE ID = @id FOR UPDATE", "@id", submissionId);
                         object linkedId = link.Rows[0]["Local_Record_ID"];
@@ -147,6 +159,7 @@ FROM kobo_submission WHERE ID = @id FOR UPDATE", "@id", submissionId);
                             Write(connection, transaction, @"UPDATE kobo_submission SET Local_Table_Name = 'kobo_monitoring_record',
 Local_Record_ID = @id, Sync_Status = @status, Error_Message = NULL WHERE ID = @id",
                                 "@id", submissionId, "@status", updated ? "local_updated" : "local_inserted");
+                            KoboVisitCompletion.Apply(connection, transaction, project, kind, number, row["Visit_Type"].ToString().ToLowerInvariant(), date, category);
                             transaction.Commit();
                             if (updated) result.UpdatedCount++; else result.ImportedCount++;
                             return;
@@ -163,15 +176,12 @@ Local_Record_ID = @id, Sync_Status = @status, Error_Message = NULL WHERE ID = @i
                                 throw new InvalidOperationException("Linked visit is missing or manually edited; no automatic overwrite allowed.");
                             if (Convert.ToInt32(existing.Rows[0]["Person_ID"]) != person || existing.Rows[0]["Kind"].ToString() != kind)
                                 throw new InvalidOperationException("Project beneficiary or visit category changed. Review required.");
-                            DataTable answers = Query(connection, transaction, "SELECT Visit_ID FROM mevisit_answer WHERE Visit_ID = @id LIMIT 1", "@id", visitId);
-                            if (answers.Rows.Count > 0)
-                                throw new InvalidOperationException("Visit has legacy questionnaire answers; review required before updating it.");
+                            KoboLegacyVisitContent.ValidateExisting(connection, transaction, visitId, existing.Rows[0], identity);
                             DataTable conflicts = Query(connection, transaction, @"SELECT ID FROM mevisit
 WHERE Person_ID = @person AND Kind = @kind AND Number = @number AND Date = @date AND ID <> @id",
                                 "@person", person, "@kind", kind, "@number", number, "@date", date, "@id", visitId);
-                            foreach (DataRow conflictRow in conflicts.Rows)
-                                if (!KoboConflictImport.AllowsDuplicate(connection, transaction, submissionId, Convert.ToInt32(conflictRow["ID"])))
-                                    throw new InvalidOperationException("Corrected visit date/stage conflicts with another visit. Review required.");
+                            if (conflicts.Rows.Count > 0)
+                                throw new InvalidOperationException("Corrected visit date/stage conflicts with another saved visit. No manual visit was overwritten.");
                             Write(connection, transaction, @"UPDATE mevisit SET Number = @number, Date = @date, Edited_By = @source
 WHERE ID = @id AND NOT (Number <=> @number AND Date <=> @date)",
                                 "@number", number, "@date", date, "@source", Source, "@id", visitId);
@@ -181,10 +191,7 @@ WHERE ID = @id AND NOT (Number <=> @number AND Date <=> @date)",
                             DataTable duplicates = Query(connection, transaction, @"SELECT ID FROM mevisit
 WHERE Person_ID = @person AND Kind = @kind AND Number = @number AND Date = @date",
                                 "@person", person, "@kind", kind, "@number", number, "@date", date);
-                            bool allowed = duplicates.Rows.Count > 0;
-                            foreach (DataRow duplicate in duplicates.Rows)
-                                allowed &= KoboConflictImport.AllowsDuplicate(connection, transaction, submissionId, Convert.ToInt32(duplicate["ID"]));
-                            if (duplicates.Rows.Count > 0 && !allowed)
+                            if (duplicates.Rows.Count > 0)
                             {
                                 string message = DescribeDuplicates(connection, transaction, duplicates);
                                 if (duplicates.Rows.Count == 1)
@@ -192,7 +199,7 @@ WHERE Person_ID = @person AND Kind = @kind AND Number = @number AND Date = @date
                                     int candidate = Convert.ToInt32(duplicates.Rows[0]["ID"]);
                                     DataTable owners = Query(connection, transaction, @"SELECT ID FROM kobo_submission
 WHERE Local_Table_Name='mevisit' AND Local_Record_ID=@id AND Kobo_Is_Deleted=0", "@id", candidate);
-                                    if (owners.Rows.Count == 1) throw new KoboDuplicateReviewException(message, Convert.ToInt32(owners.Rows[0]["ID"]), candidate);
+                                    if (owners.Rows.Count == 1) throw new InvalidOperationException(message + " Automatic replacement could not verify the source identity; contact the administrator.");
                                 }
                                 throw new InvalidOperationException(message);
                             }
@@ -208,12 +215,13 @@ WHERE Local_Table_Name = 'mevisit' AND Local_Record_ID = @visit AND ID <> @submi
                         if (otherLinks.Rows.Count > 0)
                             throw new InvalidOperationException("Multiple active Kobo sources share this visit; review required.");
                         SaveIdentity(connection, transaction, submissionId, project, person, role, number, kind, date, visitId);
+                        KoboLegacyVisitContent.Save(connection, transaction, submissionId, visitId, uid, data, kind);
                         new KoboLocalVisitImporter().SaveVisitorNames(connection, transaction, submissionId, people);
                         SavePeople(connection, transaction, visitId, people);
                         Write(connection, transaction, @"UPDATE kobo_submission SET Local_Table_Name = 'mevisit',
 Local_Record_ID = @visit, Sync_Status = @status, Error_Message = NULL
 WHERE ID = @id", "@visit", visitId, "@status", updated ? "local_updated" : "local_inserted", "@id", submissionId);
-                        KoboConflictImport.Finish(connection, transaction, submissionId);
+                        KoboVisitCompletion.Apply(connection, transaction, project, kind, number, row["Visit_Type"].ToString().ToLowerInvariant(), date, category);
                         transaction.Commit();
                         if (updated) result.UpdatedCount++; else result.ImportedCount++;
                     }

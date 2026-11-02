@@ -352,6 +352,21 @@ WHERE `ID` = @ID";
             }
         }
 
+        public DataTable Get_Local_Import_Errors()
+        {
+            Program.buildConnection();
+            try
+            {
+                using(MySqlCommand command=new MySqlCommand(@"SELECT s.ID,s.Kobo_Submission_ID,s.Kobo_Form_Name,s.Error_Message,s.Updated_At
+FROM kobo_submission s WHERE s.Sync_Status='local_error' AND EXISTS
+(SELECT 1 FROM kobo_form_mapping f WHERE BINARY f.Kobo_Form_UID=BINARY s.Kobo_Form_ID AND f.LocalDatabase=DATABASE())
+ORDER BY s.Updated_At DESC,s.ID DESC",Program.MyConn))
+                using(MySqlDataAdapter adapter=new MySqlDataAdapter(command))
+                { DataTable table=new DataTable();adapter.Fill(table);return table; }
+            }
+            finally { Program.MyConn.Close(); }
+        }
+
         public void Mark_Local_Import_Error(int koboSubmissionId, string errorMessage)
         {
             Program.buildConnection();

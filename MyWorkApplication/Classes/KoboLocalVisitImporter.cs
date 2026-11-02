@@ -62,9 +62,10 @@ namespace MyWorkApplication.Classes
                 catch (Exception ex)
                 {
                     int koboSubmissionId = Convert.ToInt32(row["ID"]);
-                    koboSubmission.Mark_Local_Import_Error(koboSubmissionId, ex.Message);
+                    string message=KoboSyncUserMessages.ImportError(row,ex);
+                    koboSubmission.Mark_Local_Import_Error(koboSubmissionId, message + Environment.NewLine + "Technical details: " + ex.Message);
                     result.ErrorCount++;
-                    AddError(result, row["Kobo_Form_Name"] + ": " + ex.Message);
+                    AddError(result, message);
                 }
             }
         }
@@ -87,9 +88,10 @@ namespace MyWorkApplication.Classes
                 catch (Exception ex)
                 {
                     int koboSubmissionId = Convert.ToInt32(row["ID"]);
-                    koboSubmission.Mark_Local_Import_Error(koboSubmissionId, ex.Message);
+                    string message=KoboSyncUserMessages.ImportError(row,ex);
+                    koboSubmission.Mark_Local_Import_Error(koboSubmissionId, message + Environment.NewLine + "Technical details: " + ex.Message);
                     result.ErrorCount++;
-                    AddError(result, row["Kobo_Form_Name"] + ": " + ex.Message);
+                    AddError(result, message);
                 }
             }
         }
@@ -116,6 +118,12 @@ namespace MyWorkApplication.Classes
                 {
                     try
                     {
+                        using (MySqlCommand projectCheck=new MySqlCommand("SELECT MP_ID FROM microproject WHERE MP_ID=@p FOR UPDATE",connection,transaction))
+                        {
+                            projectCheck.Parameters.AddWithValue("@p",microProjectId);
+                            if(projectCheck.ExecuteScalar()==null)
+                                throw new InvalidOperationException(KoboSyncUserMessages.MissingProject(microProjectId,connection.Database));
+                        }
                         int visitId = GetLocalRecordId(row);
                         if (visitId <= 0 || !VisitExists(connection, transaction, visitId))
                             visitId = FindExistingOpeningVisit(connection, transaction, microProjectId, kind);

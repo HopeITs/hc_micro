@@ -175,6 +175,26 @@ $allData.Rows[0].Raw_JSON=ConvertTo-Json $firstAll -Compress
 function Combined($table,$filter=(New-ResultFilter),$counts=$true) {
     return $type.GetMethod('BuildCombined').Invoke($null,@($table.PSObject.BaseObject,$filter,$counts))
 }
+$mappedData=$allData.Copy()
+$links=New-Object Data.DataTable
+foreach($column in @('Kobo_Form_UID','Form_Version','Field_Path','Question_Key','Label','Answer_Family')){[void]$links.Columns.Add($column)}
+for($i=0;$i -lt 2;$i++){
+    $uid=$uids[$i];$field=@($catalog.$uid.fields|Where-Object label -eq $question)[0]
+    [void]$links.Rows.Add($uid,'*',$field.path,'region-question','Shared regional question','select_multiple combined')
+}
+$mappedData.ExtendedProperties['QuestionMappings']=$links.PSObject.BaseObject
+$mappedReport=Combined $mappedData
+$mappedRows=@($mappedReport.Table.Rows|Where-Object Question -eq 'Shared regional question')
+Check ($mappedRows.Count -eq 1 -and $mappedRows[0].Count1 -eq 2 -and $mappedRows[0].Answered -eq 2) 'Governorate catalog links must group source paths without duplicating submissions'
+$overrideData=$mappedData.Copy()
+$overrideLinks=$links.Copy()
+$overrideLinks.ExtendedProperties.Clear()
+$version=[string]$mappedData.Rows[0].Kobo_Form_Version
+$field=@($catalog.$searchUid.fields|Where-Object label -eq $question)[0]
+[void]$overrideLinks.Rows.Add($searchUid,$version,$field.path,'version-specific','Version-specific question','select_multiple combined')
+$overrideData.ExtendedProperties['QuestionMappings']=$overrideLinks.PSObject.BaseObject
+$overrideReport=Combined $overrideData
+Check (@($overrideReport.Table.Rows|Where-Object Question -eq 'Version-specific question').Count -eq 1) 'An exact form version must override the shared question mapping'
 $combined=Combined $allData
 Check ($combined.Visits -eq 3 -and $combined.Excluded -eq 1) 'One combined report must count submissions across forms without multiplying duplicate IDs or including deleted sources'
 $debtRows=@($combined.Table.Rows | Where-Object Question -eq $question)

@@ -207,8 +207,6 @@ namespace MyWorkApplication
                         ((ProfessionMeetings_Form)form).Check_Theme();
                     if (form.Name == "KoboSync_Form")
                         ((KoboSync_Form)form).Check_Theme();
-                    if (form.Name == "KoboSyncConflicts_Form")
-                        ((KoboSyncConflicts_Form)form).Check_Theme();
                     if (form.Name == "KoboPersonReview_Form")
                         ((KoboPersonReview_Form)form).Check_Theme();
 
@@ -272,8 +270,6 @@ namespace MyWorkApplication
                         ((ProfessionMeetings_Form)form).Check_Theme();
                     if (form.Name == "KoboSync_Form")
                         ((KoboSync_Form)form).Check_Theme();
-                    if (form.Name == "KoboSyncConflicts_Form")
-                        ((KoboSyncConflicts_Form)form).Check_Theme();
                     if (form.Name == "KoboPersonReview_Form")
                         ((KoboPersonReview_Form)form).Check_Theme();
 

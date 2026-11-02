@@ -274,6 +274,7 @@ namespace MyWorkApplication.Classes
             var da = new MySqlDataAdapter(sc);
             var dt = new DataTable();
             da.Fill(dt);
+            if (dt.Columns.Contains("حالة الزيارة")) KoboVisitCompletion.PopulateStates(Program.MyConn, dt);
             Program.MyConn.Close();
             return dt;
         }

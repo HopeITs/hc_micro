@@ -26,7 +26,6 @@ namespace MyWorkApplication
             ForeColor=dark?Color.White:NewTheme.light_grey4;
             title.ForeColor=dark?Color.White:NewTheme.light_red;
             refresh.BackgroundImage=dark?Resources.Refresh2_L:Resources.Refresh2_D;
-            reason.BackColor=dark?NewTheme.dark_grey2:Color.White; reason.ForeColor=ForeColor;
             foreach(Button button in new Button[]{refresh,confirm,defer})
             { button.BackColor=BackColor; button.ForeColor=ForeColor; button.FlatAppearance.BorderColor=NewTheme.light_grey2; }
             foreach(DataGridView grid in new DataGridView[]{queue,candidates})
@@ -59,7 +58,7 @@ namespace MyWorkApplication
         private void ResetSelection()
         {
             submission=0; selectedPerson=null; selectedHash=null; confirm.Enabled=false; defer.Enabled=false;
-            candidates.DataSource=null; sourceLabel.Text=""; reason.Clear();
+            candidates.DataSource=null; sourceLabel.Text="";
         }
         private void Queue_Changed(object sender,EventArgs e)
         {
@@ -101,16 +100,15 @@ namespace MyWorkApplication
         private async Task Save(bool confirmChoice)
         {
             if(busy || submission==0 || (confirmChoice && !selectedPerson.HasValue)) return;
-            if(confirmChoice && string.IsNullOrWhiteSpace(reason.Text)) { status.Text="يرجى كتابة سبب اختيار الشخص."; return; }
             if(confirmChoice && MessageBox.Show(this,"اعتماد الشخص رقم "+selectedPerson+" للمشروع "+project+" لهذه الاستمارة فقط؟",
                 "تأكيد المطابقة",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2,
                 MessageBoxOptions.RtlReading|MessageBoxOptions.RightAlign)!=DialogResult.Yes) return;
-            int id=submission,p=project,v=revision; string h=sourceHash,rh=selectedHash,r=reason.Text;
+            int id=submission,p=project,v=revision; string h=sourceHash,rh=selectedHash;
             int? person=confirmChoice?selectedPerson:null;
             busy=true; layout.Enabled=false;
             try
             {
-                string message=await Task.Run(()=>review.Decide(id,p,h,v,person,rh,r));
+                string message=await Task.Run(()=>review.Decide(id,p,h,v,person,rh,""));
                 busy=false; Reload(); status.Text=message;
             }
             catch(Exception ex) { status.Text=ex.Message; }

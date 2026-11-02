@@ -74,17 +74,16 @@ try{
         (Control 'queue').DataSource=$queueData
         $formType.GetField('loading',$flags).SetValue($form,$false)
         (Control 'sourceLabel').Text='المشروع: 20 | الاسم في كوبو: ديمة سمير بيطار'
-        (Control 'reason').Text='تمت مراجعة بيانات المشروع والاسم'
+        Check ($null -eq $formType.GetField('reason',$flags) -and $null -eq $formType.GetField('reasonLabel',$flags)) 'Decision reason input and label must be removed'
         (Control 'status').Text='الشخص المحدد: ديما سمير بيطار (101)'
         (Control 'candidates').ClearSelection();(Control 'candidates').CurrentCell=$null
         [Windows.Forms.Application]::DoEvents()
         $actions=Control 'actions'
-        foreach($name in @('reason','confirm','defer')){
+        foreach($name in @('confirm','defer')){
             $control=Control $name
             Check ($control.Right -le $actions.ClientSize.Width -and $control.Bottom -le $actions.ClientSize.Height) 'Footer controls must fit'
         }
         Check ((Control 'confirm').Left -ge (Control 'defer').Right) 'RTL action buttons must not overlap'
-        Check ((Control 'reason').Left -ge (Control 'confirm').Right) 'Reason must not overlap action buttons'
         Check ((Control 'candidates').DefaultCellStyle.SelectionBackColor -eq [Drawing.Color]::FromArgb(189,189,189)) 'Selection must use app gray, not blue'
         $formType.GetField('submission',$flags).SetValue($form,501)
         $click=New-Object Windows.Forms.DataGridViewCellEventArgs(0,0)

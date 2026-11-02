@@ -10,7 +10,7 @@ namespace MyWorkApplication.Classes
         public readonly int Project;
         public readonly string Name;
         public KoboPersonReviewRequiredException(int project, string name)
-            : base("تعذر تحديد المستفيد بشكل مؤكد. افتح مراجعة التعارضات ثم مطابقة المستفيدين لاختيار الشخص المرتبط بالمشروع.")
+            : base("تعذر تحديد المستفيد بشكل مؤكد. افتح مطابقة المستفيدين لاختيار الشخص المرتبط بالمشروع.")
         { Project = project; Name = name; }
     }
 
@@ -84,7 +84,7 @@ Person_ID=@person,Relationship_Hash=@rh,State='auto_resolved',Revision=Revision+
 (Submission_ID,Project_ID,Person_ID,Decision,Reason,Actor,Actor_ID,Recorded_UTC,Source_Hash,Relationship_Hash,Kobo_Name,Candidate_JSON)
 VALUES(@s,@p,@person,'auto_resolved',@r,@a,@u,UTC_TIMESTAMP(),@h,@rh,@n,@j)",
                         "@s",submission,"@p",project,"@person",Convert.ToInt32(automatic["Person_ID"]),
-                        "@r","تمت مطابقة الاسم الواضح مع مستفيد واحد فقط ضمن أسماء الأشخاص المذكورين في إجابة كوبو.",
+                        "@r","تم الربط تلقائياً وفق قاعدة المشروع: مستفيد واحد دون شركاء، أو مطابقة الاسم مع شخص مرتبط بالمشروع.",
                         "@a",Program.UserName,"@u",Program.userID,"@h",sourceHash,"@rh",relation,"@n",name,
                         "@j",JsonConvert.SerializeObject(candidates));
                     return automatic;
@@ -153,7 +153,6 @@ AND (r.State<>'confirmed' OR s.Error_Message IS NOT NULL) ORDER BY r.Submission_
         public string Decide(int submission,int project,string hash,int revision,int? person,string relationshipHash,string reason)
         {
             CheckContext();
-            if(person.HasValue && string.IsNullOrWhiteSpace(reason)) throw new InvalidOperationException("يرجى كتابة سبب اختيار الشخص.");
             using(MySqlConnection c=new MySqlConnection(connectionString))
             {
                 c.Open(); string key="micro_kobo_visit_sync_"+(string.IsNullOrWhiteSpace(database)?"unknown":database.Trim());

@@ -10,6 +10,20 @@ namespace MyWorkApplication.Classes
     {
         public static DataRow ResolveNamedParticipant(DataTable relationships, string koboName)
         {
+            // The project number is authoritative only for a sole beneficiary with no partners.
+            Dictionary<int, DataRow> beneficiaries = new Dictionary<int, DataRow>();
+            bool hasPartner = false, invalidBeneficiary = false;
+            foreach (DataRow row in relationships.Rows)
+            {
+                string role = row["PersonType"].ToString().Trim();
+                if (role == "شريك") hasPartner = true;
+                if (role != "مستفيد") continue;
+                if (row["Person_ID"] == DBNull.Value || Convert.ToInt32(row["Person_ID"]) <= 0)
+                    invalidBeneficiary = true;
+                else beneficiaries[Convert.ToInt32(row["Person_ID"])] = row;
+            }
+            if (!hasPartner && !invalidBeneficiary && beneficiaries.Count == 1)
+                foreach (DataRow beneficiary in beneficiaries.Values) return beneficiary;
             string key = NormalizePersonName(koboName);
             if (key.Length == 0)
                 throw new InvalidOperationException("اسم المستفيد في كوبو غير موجود. يلزم التحقق من الشخص ورقم المشروع يدوياً؛ لم يتم اختيار شخص تلقائياً.");

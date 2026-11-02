@@ -46,6 +46,7 @@ namespace MyWorkApplication
         {
             KoboSubmission koboSubmission = new KoboSubmission();
             Existing_value_label.Text = koboSubmission.Count_Active_Submissions_For_Current_Database().ToString();
+            Errors_value_label.Text = koboSubmission.Get_Local_Import_Errors().Rows.Count.ToString();
         }
 
         public void Check_Theme()
@@ -56,7 +57,13 @@ namespace MyWorkApplication
         private void Review_button_Click(object sender, EventArgs e)
         {
             if (Sync_backgroundWorker.IsBusy) return;
-            using (KoboSyncConflicts_Form form = new KoboSyncConflicts_Form()) form.ShowDialog(this);
+            using (KoboPersonReview_Form form = new KoboPersonReview_Form()) form.ShowDialog(this);
+        }
+
+        private void Errors_LinkClicked(object sender, EventArgs e)
+        {
+            if(Sync_backgroundWorker.IsBusy) return;
+            using(KoboSyncErrors_Form form=new KoboSyncErrors_Form()) form.ShowDialog(this);
         }
 
         private void Sync_button_Click(object sender, EventArgs e)
@@ -136,7 +143,7 @@ namespace MyWorkApplication
                 {
                     Status_value_label.Text = "تمت المزامنة مع وجود أخطاء";
                     if (!closeAfterSync)
-                        MessageBox.Show(KoboSyncUserMessages.Summary(result.ErrorCount,result.ReviewConflictCount),
+                        MessageBox.Show(KoboSyncUserMessages.Summary(result.ErrorCount,result.ReviewConflictCount) + KoboSyncUserMessages.ErrorDetails(result.ErrorMessages),
                             "نتيجة المزامنة", MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1,
                             MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
                 }
@@ -171,6 +178,7 @@ namespace MyWorkApplication
 
             ApplySyncButtonStyle(false);
             Sync_button.Enabled = !isSyncing;
+            Errors_label.Enabled = !isSyncing;
             Status_value_label.Text = isSyncing ? "جاري المزامنة..." : Status_value_label.Text;
             progressBar1.Style = ProgressBarStyle.Continuous;
             ApplyProgressBarColor();

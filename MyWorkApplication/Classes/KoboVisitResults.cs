@@ -52,6 +52,8 @@ namespace MyWorkApplication.Classes
 
         private static readonly Lazy<JObject> catalog = new Lazy<JObject>(LoadCatalog);
 
+        internal static JObject Definition(string uid) { return catalog.Value[uid] as JObject; }
+
         private static JObject LoadCatalog()
         {
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("MyWorkApplication.KoboQuestionCatalog.json"))
@@ -74,7 +76,7 @@ GROUP BY BINARY Kobo_Form_ID ORDER BY Name", null);
         public static DataTable GetSources(string uid)
         {
             // The registry supplies the project/person pair; never join monitoring visits back by person alone.
-            return Read(@"SELECT s.ID, s.Kobo_Submission_ID, s.Kobo_Form_ID, s.Kobo_Form_Name, s.Kobo_Form_Version, s.Raw_JSON,
+            DataTable sources = Read(@"SELECT s.ID, s.Kobo_Submission_ID, s.Kobo_Form_ID, s.Kobo_Form_Name, s.Kobo_Form_Version, s.Raw_JSON,
 s.Sync_Status, s.Kobo_Is_Deleted,
 COALESCE(r.MicroProject_ID, o.MicroProject_ID) AS Project_ID, r.Person_ID,
 COALESCE(r.Visit_Date, o.Date) AS Visit_Date,
@@ -97,6 +99,18 @@ LEFT JOIN person p ON p.P_ID = r.Person_ID
 LEFT JOIN subcategory sc ON sc.ID = mp.SubCategory_ID
 LEFT JOIN career c ON c.ID = mp.Career_ID
 WHERE (@uid IS NULL OR BINARY s.Kobo_Form_ID = BINARY @uid) ORDER BY s.ID", string.IsNullOrEmpty(uid) ? null : uid, true);
+            try
+            {
+                sources.ExtendedProperties["QuestionMappings"] = Read(@"SELECT m.Kobo_Form_UID, m.Form_Version, m.Field_Path,
+q.Question_Key, q.Label, q.Answer_Family FROM kobo_question_version m
+JOIN kobo_question q ON q.Governorate = m.Governorate AND q.Question_Key = m.Question_Key", null);
+            }
+            catch (MySqlException error)
+            {
+                if (error.Number != 1146) throw;
+                throw new InvalidOperationException("يرجى أخذ نسخة احتياطية وتطبيق الملف Kobo_Release_Upgrade.sql على قاعدة بيانات المحافظة الحالية لتثبيت دليل أسئلة كوبو، ثم إعادة فتح التقرير. لم تتغير بيانات الزيارات.", error);
+            }
+            return sources;
         }
 
         private static DataTable Read(string sql, string uid, bool requireMonitoringRegistry = false)
@@ -245,11 +259,18 @@ WHERE table_schema = DATABASE() AND table_name = 'kobo_monitoring_record'", Prog
                     int scopeCount; scopeOccurrences.TryGetValue(label + "\u001f" + scope, out scopeCount);
                     bool unresolved = contextual && (scope == "" || scopeCount > 1);
                     string key = family + "\u001f" + label + "\u001f" + scope + (unresolved ? "\u001f" + uid + "\u001f" + localField.Path : "");
+                    DataRow mapping = QuestionMapping(sources, uid, Text(response.Source, "Kobo_Form_Version"), localField.Path);
+                    if (mapping != null)
+                    {
+                        key = "catalog:" + Convert.ToString(mapping["Question_Key"]);
+                        family = Convert.ToString(mapping["Answer_Family"]);
+                    }
                     Field field;
                     if (!questions.TryGetValue(key, out field))
                     {
                         field = new Field { Path = "question_" + fields.Count, Label = localField.Label, Type = family, SourcePath = "" };
-                        if (contextual && !string.IsNullOrWhiteSpace(context) && NormalizeQuestion(context) != label)
+                        if (mapping != null) field.Label = Convert.ToString(mapping["Label"]);
+                        else if (contextual && !string.IsNullOrWhiteSpace(context) && NormalizeQuestion(context) != label)
                             field.Label += " - " + context;
                         questions.Add(key, field); fields.Add(field);
                         choiceKeys.Add(field.Path, new Dictionary<string, string>(StringComparer.Ordinal));
@@ -282,7 +303,19 @@ WHERE table_schema = DATABASE() AND table_name = 'kobo_monitoring_record'", Prog
                             converted = new List<string> { string.Join(" ", converted) };
                     }
                     else converted.AddRange(values);
-                    merged[field.Path] = converted;
+                    List<string> previous;
+                    if (merged.TryGetValue(field.Path, out previous))
+                    {
+                        if (family == "select_multiple combined")
+                        {
+                            HashSet<string> union = new HashSet<string>(StringComparer.Ordinal);
+                            foreach (string value in previous) foreach (string code in value.Split(' ')) if (code != "") union.Add(code);
+                            foreach (string value in converted) foreach (string code in value.Split(' ')) if (code != "") union.Add(code);
+                            merged[field.Path] = new List<string> { string.Join(" ", union) };
+                        }
+                        else foreach (string value in converted) if (!previous.Contains(value)) previous.Add(value);
+                    }
+                    else merged[field.Path] = converted;
                 }
                 response.Values = merged;
             }
@@ -310,6 +343,25 @@ WHERE table_schema = DATABASE() AND table_name = 'kobo_monitoring_record'", Prog
             return report;
         }
 
+        private static DataRow QuestionMapping(DataTable sources, string uid, string version, string path)
+        {
+            DataTable mappings = sources.ExtendedProperties["QuestionMappings"] as DataTable;
+            if (mappings == null) return null;
+            // Index once per report; an exact version overrides the explicitly shared definition.
+            const string indexKey = "QuestionMappingIndex";
+            Dictionary<string, DataRow> index = mappings.ExtendedProperties[indexKey] as Dictionary<string, DataRow>;
+            if (index == null)
+            {
+                index = new Dictionary<string, DataRow>(StringComparer.Ordinal);
+                foreach (DataRow row in mappings.Rows)
+                    index.Add(Text(row, "Kobo_Form_UID") + "\u001f" + Text(row, "Form_Version") + "\u001f" + Text(row, "Field_Path"), row);
+                mappings.ExtendedProperties[indexKey] = index;
+            }
+            DataRow match;
+            if (index.TryGetValue(uid + "\u001f" + version + "\u001f" + path, out match)) return match;
+            return index.TryGetValue(uid + "\u001f*\u001f" + path, out match) ? match : null;
+        }
+
         private static string CombinedChoice(Field field, Dictionary<string, string> keys, string meaning, string label)
         {
             string code;
@@ -321,7 +373,7 @@ WHERE table_schema = DATABASE() AND table_name = 'kobo_monitoring_record'", Prog
             return code;
         }
 
-        private static bool IsAssessmentQuestion(string path, string label)
+        internal static bool IsAssessmentQuestion(string path, string label)
         {
             // These are the audited basic-information and vehicle-identity groups in the supplied XLSForms.
             if (path.StartsWith("group_mo5jr41/", StringComparison.Ordinal) ||
@@ -353,7 +405,7 @@ WHERE table_schema = DATABASE() AND table_name = 'kobo_monitoring_record'", Prog
             return text.ToString().Trim();
         }
 
-        private static string NormalizeQuestion(string value)
+        internal static string NormalizeQuestion(string value)
         {
             StringBuilder text = new StringBuilder();
             foreach (char character in NormalizeLabel(value ?? ""))

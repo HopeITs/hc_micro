@@ -38,7 +38,7 @@
             this.AfterSyncSection_label = new System.Windows.Forms.Label();
             this.AfterSync_label = new System.Windows.Forms.Label();
             this.AfterSync_value_label = new System.Windows.Forms.Label();
-            this.Errors_label = new System.Windows.Forms.Label();
+            this.Errors_label = new System.Windows.Forms.Button();
             this.Errors_value_label = new System.Windows.Forms.Label();
             this.bottom_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.Sync_button = new MyWorkApplication.Controls.NoFocusButton();
@@ -375,7 +375,11 @@
             // 
             // Errors_label
             // 
-            this.Errors_label.AutoSize = true;
+            this.Errors_label.AutoSize = false;
+            this.Errors_label.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.Errors_label.FlatAppearance.BorderSize = 1;
+            this.Errors_label.UseVisualStyleBackColor = false;
+            this.Errors_label.Cursor = System.Windows.Forms.Cursors.Hand;
             this.Errors_label.Dock = System.Windows.Forms.DockStyle.Fill;
             this.Errors_label.Location = new System.Drawing.Point(182, 275);
             this.Errors_label.Margin = new System.Windows.Forms.Padding(8, 0, 8, 0);
@@ -383,8 +387,9 @@
             this.Errors_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             this.Errors_label.Size = new System.Drawing.Size(125, 30);
             this.Errors_label.TabIndex = 14;
-            this.Errors_label.Text = "عدد الأخطاء:";
-            this.Errors_label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.Errors_label.Text = "عرض الأخطاء";
+            this.Errors_label.Click += new System.EventHandler(this.Errors_LinkClicked);
+            this.Errors_label.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // Errors_value_label
             // 
@@ -409,7 +414,7 @@
             this.bottom_tableLayoutPanel.Controls.Add(this.Sync_button, 0, 0);
             this.bottom_tableLayoutPanel.Controls.Add(this.Review_button, 1, 0);
             this.bottom_tableLayoutPanel.Controls.Add(this.progressBorder_panel, 2, 0);
-            this.Review_button.Text = "مراجعة التعارضات";
+            this.Review_button.Text = "مطابقة المستفيدين";
             this.Review_button.Name = "Review_button";
             this.Review_button.Size = new System.Drawing.Size(150, 36);
             this.Review_button.Anchor = System.Windows.Forms.AnchorStyles.None;
@@ -530,7 +535,7 @@
         private System.Windows.Forms.Label Deleted_value_label;
         private System.Windows.Forms.Label AfterSync_label;
         private System.Windows.Forms.Label AfterSync_value_label;
-        private System.Windows.Forms.Label Errors_label;
+        private System.Windows.Forms.Button Errors_label;
         private System.Windows.Forms.Label Errors_value_label;
         private System.Windows.Forms.TableLayoutPanel bottom_tableLayoutPanel;
         private System.Windows.Forms.Panel progressBorder_panel;

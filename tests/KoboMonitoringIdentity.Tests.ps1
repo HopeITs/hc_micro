@@ -98,10 +98,21 @@ Reject-Name $missing 'اسم المستفيد'
 Reject-Name $single ''
 $uniqueBeneficiary=Named-Table @(@(101,$beneficiary,'سارة','حنا','جورج'),@(102,$partner,'ديما','بيطار','سمير'))
 Reject-Name $uniqueBeneficiary ''
+$soleBeneficiary=Named-Table (,@(101,$beneficiary,'ديما','بيطار','سمير'))
+foreach($sourceName in @('ديمة بيطار','اسم مختلف','ديما','')) {
+    Check ((Match-Name $soleBeneficiary $sourceName).Person_ID -eq 101) 'Project number is authoritative for one beneficiary without partners'
+}
+[void]$soleBeneficiary.Rows.Add(101,$beneficiary,'ديما','بيطار','سمير')
+Check ((Match-Name $soleBeneficiary 'اسم مختلف').Person_ID -eq 101) 'Duplicate relationships must not turn one beneficiary into multiple people'
+Reject-Name $uniqueBeneficiary 'اسم مختلف'
+Reject-Name $multipleBeneficiaries 'اسم مختلف'
+Reject-Name (Named-Table @()) 'اسم مختلف'
 foreach($role in @($beneficiary,$partner)) {
     $homs=Named-Table (,@(4134,$role,'عطالله','البيطار',''))
     Check ((Match-Name $homs 'عطالله البيطار').Person_ID -eq 4134) 'A sole Homs participant may match only its own source name'
-    Reject-Name $homs 'مطانيوس الطعمة'
+    if($role -eq $beneficiary){
+        Check ((Match-Name $homs 'مطانيوس الطعمة').Person_ID -eq 4134) 'Sole beneficiary fallback applies in every governorate'
+    }else{Reject-Name $homs 'مطانيوس الطعمة'}
     [void]$homs.Rows.Add(5000,$role,'مطانيوس','الطعمة','')
     Check ((Match-Name $homs 'مطانيوس الطعمة').Person_ID -eq 5000) 'Different names within the same project must select different people'
 }

@@ -199,6 +199,7 @@ namespace MyWorkApplication.Visit_Forms
         {
             if (koboReadOnly)
             {
+                KoboVisitVisitorDisplay.RestoreMonitoringInputs(panel1);
                 users_bind(V1_comboBox);
                 users_bind(V2_comboBox);
                 V1_comboBox.Enabled = V2_comboBox.Enabled = true;
@@ -293,7 +294,7 @@ namespace MyWorkApplication.Visit_Forms
                         }
                         koboReadOnly = true;
                         Save_button.Enabled = Delete_button.Enabled = false;
-                        Profit_textBox.Text = "";
+                        KoboVisitVisitorDisplay.PopulateMonitoring(V_ID, panel1, Profit_textBox, Sum_label);
                         return;
                     }
 
