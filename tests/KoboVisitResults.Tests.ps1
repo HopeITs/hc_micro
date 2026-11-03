@@ -420,10 +420,19 @@ try {
                 Check ($grid.Columns['SubCategory_Name'].DisplayIndex -eq 2 -and $grid.Columns['Stage'].DisplayIndex -eq 4) 'Beneficiary context columns must precede the questionnaire columns in legacy-style order'
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@($freeText,$uiFutureColumn.ColumnName,$true))|Out-Null
                 Check ((Control 'Answers_dataGridView').Rows.Count -eq 1) 'Exact search must support apostrophes and brackets in Kobo answers'
-                $grid.Columns['Career_Name'].Visible=$false
+                $formType.GetMethod('KoboColumns_Opening',$flags).Invoke($form,@($null,[EventArgs]::Empty))|Out-Null
+                $hide=@((Control 'KoboHideColumns').DropDownItems | Where-Object { $_.Tag.Name -eq 'Career_Name' })[0]
+                $hide.PerformClick()
+                $show=(Control 'KoboShowColumns')
+                Check (@($show.DropDownItems | Where-Object { $_.Tag.Name -eq 'Career_Name' -and $_ -ne $hide }).Count -eq 1) 'Changing visibility must create a fresh menu item without carrying selection into the other list'
+                $closing=New-Object Windows.Forms.ToolStripDropDownClosingEventArgs([Windows.Forms.ToolStripDropDownCloseReason]::ItemClicked)
+                $formType.GetMethod('KoboColumnMenu_Closing',$flags).Invoke($form,@($show.DropDown,$closing.PSObject.BaseObject))|Out-Null
+                Check ($closing.Cancel) 'Column clicks must keep the submenu open while choices remain'
                 $filteredExport=$formType.GetMethod('CreateExportTable',$flags).Invoke($form,@())
                 Check ($filteredExport.Rows.Count -eq 1 -and !$filteredExport.Columns.Contains('المهنة') -and $filteredExport.Columns.Count -eq $grid.Columns.Count-1) 'Export snapshot must respect row filters and hidden columns'
-                $grid.Columns['Career_Name'].Visible=$true
+                $formType.GetMethod('KoboColumns_Opening',$flags).Invoke($form,@($null,[EventArgs]::Empty))|Out-Null
+                (Control 'KoboShowAllColumns').PerformClick()
+                Check ($grid.Columns['Career_Name'].Visible) 'Show All must restore hidden beneficiary columns'
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@("O'Neil [A]%*",$uiFutureColumn.ColumnName,$false))|Out-Null
                 Check ((Control 'Answers_dataGridView').Rows.Count -eq 1) 'Partial search must treat wildcard symbols as literal user text'
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@('',$null,$false))|Out-Null

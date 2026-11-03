@@ -44,6 +44,11 @@
             this.SelectedCount_label = new System.Windows.Forms.Label();
             this.SelectedSum_label = new System.Windows.Forms.Label();
             this.SearchToolBar = new Zuby.ADGV.AdvancedDataGridViewSearchToolBar();
+            this.KoboColumnsButton = new System.Windows.Forms.ToolStripDropDownButton();
+            this.KoboHideColumns = new System.Windows.Forms.ToolStripMenuItem();
+            this.KoboShowColumns = new System.Windows.Forms.ToolStripMenuItem();
+            this.KoboShowAllColumns = new System.Windows.Forms.ToolStripMenuItem();
+            this.KoboColumnsSeparator = new System.Windows.Forms.ToolStripSeparator();
             this.toolStripSeparator4 = new System.Windows.Forms.ToolStripSeparator();
             this.Search_panel = new System.Windows.Forms.Panel();
             this.tableLayoutPanel3 = new System.Windows.Forms.TableLayoutPanel();
@@ -257,7 +262,22 @@
             this.SearchToolBar.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
             this.SearchToolBar.ImageScalingSize = new System.Drawing.Size(18, 18);
             this.SearchToolBar.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.toolStripSeparator4});
+            this.toolStripSeparator4,
+            this.KoboColumnsButton});
+            this.KoboColumnsButton.Available = false;
+            this.KoboColumnsButton.DisplayStyle = System.Windows.Forms.ToolStripItemDisplayStyle.Image;
+            this.KoboColumnsButton.Image = global::MyWorkApplication.Properties.Resources.Down_D;
+            this.KoboColumnsButton.Overflow = System.Windows.Forms.ToolStripItemOverflow.Never;
+            this.KoboColumnsButton.ToolTipText = "Show/hide columns";
+            this.KoboColumnsButton.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+                this.KoboHideColumns, this.KoboShowColumns, this.KoboColumnsSeparator, this.KoboShowAllColumns});
+            this.KoboColumnsButton.DropDownOpening += new System.EventHandler(this.KoboColumns_Opening);
+            this.KoboHideColumns.Text = "Hide";
+            this.KoboShowColumns.Text = "Show";
+            this.KoboHideColumns.DropDown.Closing += new System.Windows.Forms.ToolStripDropDownClosingEventHandler(this.KoboColumnMenu_Closing);
+            this.KoboShowColumns.DropDown.Closing += new System.Windows.Forms.ToolStripDropDownClosingEventHandler(this.KoboColumnMenu_Closing);
+            this.KoboShowAllColumns.Text = "Show All";
+            this.KoboShowAllColumns.Click += new System.EventHandler(this.KoboShowAllColumns_Click);
             this.SearchToolBar.Location = new System.Drawing.Point(0, 182);
             this.SearchToolBar.MaximumSize = new System.Drawing.Size(0, 33);
             this.SearchToolBar.MinimumSize = new System.Drawing.Size(0, 37);
@@ -775,6 +795,9 @@
         private System.Windows.Forms.ComboBox SearchBy_comboBox;
         private System.Windows.Forms.Label label3;
         private Zuby.ADGV.AdvancedDataGridViewSearchToolBar SearchToolBar;
+        private System.Windows.Forms.ToolStripDropDownButton KoboColumnsButton;
+        private System.Windows.Forms.ToolStripMenuItem KoboHideColumns, KoboShowColumns, KoboShowAllColumns;
+        private System.Windows.Forms.ToolStripSeparator KoboColumnsSeparator;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator4;
         private Zuby.ADGV.AdvancedDataGridView Answers_dataGridView;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel2;

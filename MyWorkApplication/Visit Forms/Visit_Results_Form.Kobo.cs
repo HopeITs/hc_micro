@@ -186,7 +186,82 @@ namespace MyWorkApplication.Visit_Forms
                 Answers_dataGridView.Columns["Visit_Date"].DefaultCellStyle.Format = "yyyy-MM-dd";
             }
             Answers_dataGridView.ColumnHeadersVisible = true;
+            KoboColumnsButton.Available = !counts;
+            koboColumnMenuDirty = true;
+            if (!counts) KoboColumns_Opening(this, EventArgs.Empty);
             AllCount_label.Text = "All: " + bs.Count.ToString("#,##0");
+        }
+
+        private bool koboColumnMenuDirty = true;
+
+        private void KoboColumnMenu_Closing(object sender, ToolStripDropDownClosingEventArgs e)
+        {
+            ToolStripDropDown menu = (ToolStripDropDown)sender;
+            if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && menu.Items.Count > 0)
+                e.Cancel = true;
+        }
+
+        private void KoboColumns_Opening(object sender, EventArgs e)
+        {
+            if (!koboColumnMenuDirty) return;
+            koboColumnMenuDirty = false;
+            KoboHideColumns.DropDown.SuspendLayout();
+            KoboShowColumns.DropDown.SuspendLayout();
+            try
+            {
+            while (KoboHideColumns.DropDownItems.Count > 0) KoboHideColumns.DropDownItems[0].Dispose();
+            while (KoboShowColumns.DropDownItems.Count > 0) KoboShowColumns.DropDownItems[0].Dispose();
+            int visible = Answers_dataGridView.Columns.GetColumnCount(DataGridViewElementStates.Visible);
+            foreach (DataGridViewColumn column in Answers_dataGridView.Columns)
+            {
+                ToolStripMenuItem item = CreateKoboColumnItem(column);
+                item.Enabled = !column.Visible || visible > 1;
+                (column.Visible ? KoboHideColumns : KoboShowColumns).DropDownItems.Add(item);
+            }
+            KoboHideColumns.Enabled = visible > 1;
+            KoboShowColumns.Enabled = KoboShowColumns.DropDownItems.Count > 0;
+            KoboShowAllColumns.Enabled = KoboShowColumns.Enabled;
+            }
+            finally
+            {
+                KoboHideColumns.DropDown.ResumeLayout();
+                KoboShowColumns.DropDown.ResumeLayout();
+            }
+        }
+
+        private ToolStripMenuItem CreateKoboColumnItem(DataGridViewColumn column)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(column.HeaderText) { Tag = column };
+            item.Click += KoboColumn_Click;
+            return item;
+        }
+
+        private void KoboColumn_Click(object sender, EventArgs e)
+        {
+            if (SearchBy_comboBox.SelectedIndex != 3) return;
+            DataGridViewColumn column = ((ToolStripMenuItem)sender).Tag as DataGridViewColumn;
+            if (column == null || column.DataGridView != Answers_dataGridView) return;
+            if (column.Visible && Answers_dataGridView.Columns.GetColumnCount(DataGridViewElementStates.Visible) <= 1) return;
+            if (Answers_dataGridView.CurrentCell != null && Answers_dataGridView.CurrentCell.OwningColumn == column)
+                Answers_dataGridView.CurrentCell = null;
+            column.Visible = !column.Visible;
+            ToolStripMenuItem item = (ToolStripMenuItem)sender;
+            (column.Visible ? KoboShowColumns : KoboHideColumns).DropDownItems.Remove(item);
+            ToolStripMenuItem replacement = CreateKoboColumnItem(column);
+            (column.Visible ? KoboHideColumns : KoboShowColumns).DropDownItems.Add(replacement);
+            item.Dispose();
+            bool canHide = Answers_dataGridView.Columns.GetColumnCount(DataGridViewElementStates.Visible) > 1;
+            KoboHideColumns.Enabled = canHide;
+            foreach (ToolStripItem hideItem in KoboHideColumns.DropDownItems) hideItem.Enabled = canHide;
+            KoboShowColumns.Enabled = KoboShowColumns.DropDownItems.Count > 0;
+            KoboShowAllColumns.Enabled = KoboShowColumns.Enabled;
+        }
+
+        private void KoboShowAllColumns_Click(object sender, EventArgs e)
+        {
+            if (SearchBy_comboBox.SelectedIndex != 3) return;
+            foreach (DataGridViewColumn column in Answers_dataGridView.Columns) column.Visible = true;
+            koboColumnMenuDirty = true;
         }
 
         private void UpdateKoboSelectionTotals()
