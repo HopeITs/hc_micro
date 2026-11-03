@@ -364,6 +364,12 @@ try {
     $form.Check_Theme()
     foreach($width in @(1000,1500)) {
         $form.ClientSize=New-Object Drawing.Size($width,780)
+        $reset=Control 'KoboResetFiltersButton'
+        $reset.Visible=$true
+        $form.PerformLayout()
+        $position=$form.PointToClient($reset.PointToScreen([Drawing.Point]::Empty))
+        Check ($position.X -eq 28 -and $reset.Width -eq 29 -and $reset.Height -eq 32) 'Reset must keep the Search button size and left offset at both widths'
+        Check ($reset.Right -le $reset.Parent.ClientSize.Width) 'Reset must fit without overlapping the Show button'
         foreach($mode in @(2,3)) {
             (Control 'SearchBy_comboBox').SelectedIndex=$mode
             $formType.GetMethod('LoadKoboResults',$flags).Invoke($form,@())|Out-Null
@@ -436,6 +442,12 @@ try {
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@("O'Neil [A]%*",$uiFutureColumn.ColumnName,$false))|Out-Null
                 Check ((Control 'Answers_dataGridView').Rows.Count -eq 1) 'Partial search must treat wildcard symbols as literal user text'
                 $formType.GetMethod('SearchKoboResults',$flags).Invoke($form,@('',$null,$false))|Out-Null
+                (Control 'VisitKind_comboBox').SelectedIndex=0
+                (Control 'DateFrom_dateTimePicker').Value=[datetime]'2025-01-01'
+                $grid.DataSource.Filter='1 = 0'
+                $formType.GetMethod('KoboResetFiltersButton_Click',$flags).Invoke($form,@($null,[EventArgs]::Empty))|Out-Null
+                Check ((Control 'VisitKind_comboBox').SelectedIndex -eq -1 -and (Control 'DateFrom_dateTimePicker').Value -eq (Control 'DateFrom_dateTimePicker').MinDate -and [string]::IsNullOrEmpty($grid.DataSource.Filter)) 'Reset must clear visit, date and grid filters'
+                Check ((Control 'SearchBy_comboBox').SelectedIndex -eq 3) 'Reset must preserve the chosen report mode'
             }
             if($mode -eq 2) {
                 Check ($grid.RowTemplate.Height -eq 27 -and $grid.Columns['Question'].Frozen) 'Summary must retain the original compact row height and fixed question column'

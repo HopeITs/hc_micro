@@ -64,6 +64,33 @@ namespace MyWorkApplication.Visit_Forms
             finally { user_mode = wasUserMode; }
         }
 
+        private void KoboResetFiltersButton_Click(object sender, EventArgs e)
+        {
+            if (!IsKoboMode || koboBinding) return;
+            bool wasUserMode = user_mode;
+            user_mode = false;
+            try
+            {
+                ResetKoboFilters();
+                if (KoboForm_comboBox.Items.Count > 0 && KoboForm_comboBox.SelectedIndex != 0)
+                {
+                    KoboForm_comboBox.SelectedIndex = 0;
+                    koboSources = null;
+                }
+                DateTo_dateTimePicker.Value = DateTime.Today;
+                DateFrom_dateTimePicker.Value = DateFrom_dateTimePicker.MinDate;
+                LastV_button.BackColor = System.Drawing.Color.Transparent;
+                onlyLastVisit = false;
+                Answers_dataGridView.CleanFilter();
+                Original_Filter_String = "";
+                bs.RemoveFilter();
+                foreach (ToolStripItem item in SearchToolBar.Items)
+                    if (item is ToolStripTextBox search) search.Clear();
+            }
+            finally { user_mode = wasUserMode; }
+            if (wasUserMode) RefreshPageToolStripMenuItem_Click(sender, e);
+        }
+
         private void ReloadKoboForms()
         {
             string selected = Convert.ToString(KoboForm_comboBox.SelectedValue);
@@ -109,6 +136,9 @@ namespace MyWorkApplication.Visit_Forms
                 // Publish the batched data change so the grid's currency manager has a valid row position.
                 if (raiseEvents) bs.ResetBindings(false);
                 Answers_dataGridView.FilterAndSortEnabled = filterEnabled;
+                if (filterEnabled)
+                    foreach (DataGridViewColumn column in Answers_dataGridView.Columns)
+                        Answers_dataGridView.EnableFilterAndSort(column);
                 if (SearchBy_comboBox.SelectedIndex == 2)
                     Answers_dataGridView.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
                 else

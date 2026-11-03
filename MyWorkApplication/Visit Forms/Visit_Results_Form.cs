@@ -288,6 +288,7 @@ namespace MyWorkApplication.Visit_Forms
                 {
                     SetKoboMode(IsKoboMode);
                     KoboColumnsButton.Available = false;
+                    KoboResetFiltersButton.Visible = IsKoboMode;
                     // Set cursor as hourglass
                     Cursor.Current = Cursors.WaitCursor;
                     bs.Filter = bs.Sort = Original_Filter_String = "";

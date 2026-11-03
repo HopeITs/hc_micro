@@ -45,6 +45,9 @@
             this.SelectedSum_label = new System.Windows.Forms.Label();
             this.SearchToolBar = new Zuby.ADGV.AdvancedDataGridViewSearchToolBar();
             this.KoboColumnsButton = new System.Windows.Forms.ToolStripDropDownButton();
+            this.KoboResetFiltersButton = new System.Windows.Forms.Button();
+            this.KoboResetFiltersPanel = new System.Windows.Forms.Panel();
+            this.KoboResetFiltersToolTip = new System.Windows.Forms.ToolTip(this.components);
             this.KoboHideColumns = new System.Windows.Forms.ToolStripMenuItem();
             this.KoboShowColumns = new System.Windows.Forms.ToolStripMenuItem();
             this.KoboShowAllColumns = new System.Windows.Forms.ToolStripMenuItem();
@@ -631,6 +634,7 @@
             this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 22F));
             this.tableLayoutPanel1.ContextMenuStrip = this.contextMenuStrip1;
             this.tableLayoutPanel1.Controls.Add(this.ShowHide_button, 6, 0);
+            this.tableLayoutPanel1.Controls.Add(this.KoboResetFiltersPanel, 7, 0);
             this.tableLayoutPanel1.Controls.Add(this.label3, 0, 0);
             this.tableLayoutPanel1.Controls.Add(this.SearchBy_comboBox, 1, 0);
             this.tableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Top;
@@ -643,6 +647,31 @@
             this.tableLayoutPanel1.Size = new System.Drawing.Size(1262, 52);
             this.tableLayoutPanel1.TabIndex = 497;
             // 
+            // KoboResetFiltersButton
+            //
+            this.KoboResetFiltersPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.KoboResetFiltersPanel.Margin = new System.Windows.Forms.Padding(0);
+            this.KoboResetFiltersPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.KoboResetFiltersPanel.Controls.Add(this.KoboResetFiltersButton);
+            this.KoboResetFiltersButton.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left;
+            this.KoboResetFiltersButton.Location = new System.Drawing.Point(28, 10);
+            this.KoboResetFiltersButton.BackColor = System.Drawing.Color.Transparent;
+            this.KoboResetFiltersButton.BackgroundImage = global::MyWorkApplication.Properties.Resources.Refresh2_D;
+            this.KoboResetFiltersButton.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Zoom;
+            this.KoboResetFiltersButton.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.KoboResetFiltersButton.FlatAppearance.BorderSize = 0;
+            this.KoboResetFiltersButton.FlatAppearance.MouseOverBackColor = System.Drawing.Color.Transparent;
+            this.KoboResetFiltersButton.FlatAppearance.MouseDownBackColor = System.Drawing.Color.Transparent;
+            this.KoboResetFiltersButton.Name = "KoboResetFiltersButton";
+            this.KoboResetFiltersButton.Size = new System.Drawing.Size(29, 32);
+            this.KoboResetFiltersButton.MinimumSize = new System.Drawing.Size(29, 32);
+            this.KoboResetFiltersButton.MaximumSize = new System.Drawing.Size(29, 32);
+            this.KoboResetFiltersButton.AccessibleName = "Clear all filters";
+            this.KoboResetFiltersButton.UseVisualStyleBackColor = false;
+            this.KoboResetFiltersButton.Visible = false;
+            this.KoboResetFiltersToolTip.SetToolTip(this.KoboResetFiltersButton, "Clear all filters");
+            this.KoboResetFiltersButton.Click += new System.EventHandler(this.KoboResetFiltersButton_Click);
+            //
             // ShowHide_button
             // 
             this.ShowHide_button.Anchor = System.Windows.Forms.AnchorStyles.Right;
@@ -796,6 +825,9 @@
         private System.Windows.Forms.Label label3;
         private Zuby.ADGV.AdvancedDataGridViewSearchToolBar SearchToolBar;
         private System.Windows.Forms.ToolStripDropDownButton KoboColumnsButton;
+        private System.Windows.Forms.Button KoboResetFiltersButton;
+        private System.Windows.Forms.Panel KoboResetFiltersPanel;
+        private System.Windows.Forms.ToolTip KoboResetFiltersToolTip;
         private System.Windows.Forms.ToolStripMenuItem KoboHideColumns, KoboShowColumns, KoboShowAllColumns;
         private System.Windows.Forms.ToolStripSeparator KoboColumnsSeparator;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator4;
