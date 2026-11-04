@@ -374,6 +374,7 @@
     <Compile Include="Classes\KoboLegacyVisitContent.cs" />
     <Compile Include="Classes\KoboVisitCompletion.cs" />
     <Compile Include="Classes\KoboProductionSchedule.cs" />
+    <Compile Include="Classes\KoboConnectionSettings.cs" />
     <Compile Include="Classes\VisitorStatistics.cs" />
     <Compile Include="Classes\KoboSync.cs" />
     <Compile Include="Classes\PasswordHelper.cs" />

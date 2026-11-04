@@ -30,88 +30,17 @@ namespace MyWorkApplication.Classes
 
         public static void FileEncrypt()
         {
-            GCHandle gCHandle = GCHandle.Alloc(password, GCHandleType.Pinned);
-            byte[] salt = GenerateSalt();
-            byte[] passwords = Encoding.UTF8.GetBytes(password);
-            RijndaelManaged AES = new RijndaelManaged();
-            AES.KeySize = 256;//aes 256 bit encryption c#
-            AES.BlockSize = 128;//aes 128 bit encryption c#
-            AES.Padding = PaddingMode.PKCS7;
-            var key = new Rfc2898DeriveBytes(passwords, salt, 50000);
-            AES.Key = key.GetBytes(AES.KeySize / 8);
-            AES.IV = key.GetBytes(AES.BlockSize / 8);
-            AES.Mode = CipherMode.CFB;
-            using (FileStream fsCrypt = new FileStream(fileName + ".aes", FileMode.Create))
-            {
-                fsCrypt.Write(salt, 0, salt.Length);
-                using (CryptoStream cs = new CryptoStream(fsCrypt, AES.CreateEncryptor(), CryptoStreamMode.Write))
-                {
-                    using (FileStream fsIn = new FileStream(fileName, FileMode.Open))
-                    {
-                        byte[] buffer = new byte[1048576];
-                        int read;
-                        while ((read = fsIn.Read(buffer, 0, buffer.Length)) > 0)
-                        {
-                            cs.Write(buffer, 0, read);
-                        }
-                    }
-                    cs.Close();
-                }
-                fsCrypt.Close();
-            }
-            ZeroMemory(gCHandle.AddrOfPinnedObject(), password.Length * 2);
-            gCHandle.Free();
+            WriteConnectionFile(fileName,fileName+".aes");
         }
 
         public static void FileDecrypt()
         {
-            GCHandle gch = GCHandle.Alloc(password, GCHandleType.Pinned);
-
-            string inputFileName = Directory.GetCurrentDirectory() + @"\" + fileName + ".aes"; ;
-
-            string appdata_path = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + @"\Micro Projects\IncData";
-
-            System.IO.Directory.CreateDirectory(appdata_path);
-
-            FileInfo Copidfile;
-            Copidfile = new FileInfo(appdata_path + @"\" + fileName + ".aes");
-            if (Copidfile.Exists.Equals(true))
-            {
-                Copidfile.Delete();
-
-            }
-
-            System.IO.File.Copy(inputFileName
-            , appdata_path + @"\" + fileName + ".aes"
-            , true);
-
-            byte[] passwords = Encoding.UTF8.GetBytes(password);
-            byte[] salt = new byte[32];
-            using (FileStream fsCrypt = new FileStream(appdata_path + @"\" + fileName + ".aes", FileMode.Open))
-            {
-                fsCrypt.Read(salt, 0, salt.Length);
-                RijndaelManaged AES = new RijndaelManaged();
-                AES.KeySize = 256;//aes 256 bit encryption c#
-                AES.BlockSize = 128;//aes 128 bit encryption c#
-                var key = new Rfc2898DeriveBytes(passwords, salt, 50000);
-                AES.Key = key.GetBytes(AES.KeySize / 8);
-                AES.IV = key.GetBytes(AES.BlockSize / 8);
-                AES.Padding = PaddingMode.PKCS7;
-                AES.Mode = CipherMode.CFB;
-                using (CryptoStream cryptoStream = new CryptoStream(fsCrypt, AES.CreateDecryptor(), CryptoStreamMode.Read))
-                {
-                    int read;
-                    DecryptedData = "";
-                    byte[] buffer = new byte[1048576];
-                    while ((read = cryptoStream.Read(buffer, 0, buffer.Length)) > 0)
-                    {
-                        string lines = System.Text.Encoding.UTF8.GetString(buffer, 0, buffer.Length);
-                        DecryptedData = lines;
-                    }
-                }
-            }
-            ZeroMemory(gch.AddrOfPinnedObject(), password.Length * 2);
-            gch.Free();
+            string input = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,fileName+".aes");
+            string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Micro Projects","IncData");
+            Directory.CreateDirectory(directory);
+            string copy = Path.Combine(directory,fileName+".aes");
+            File.Copy(input,copy,true);
+            DecryptedData = ReadConnectionFile(copy);
         }
 
         public static void DecryptCredentials(string datalocation)
@@ -172,6 +101,48 @@ namespace MyWorkApplication.Classes
             //Program.OfflineRoot = DecryptedData.Substring(OfflineRoot_Connection_Start, OfflineRoot_length);
             //Program.RemoteRoot = DecryptedData.Substring(RemoteRoot_Connection_Start, RemoteRoot_length);
             //Program.OnlineRoot = DecryptedData.Substring(OnlineRoot_Connection_Start, OnlineRoot_length); 
+        }
+
+        // Same salt/KDF/cipher format as existing connection files. Never mutate the shared password:
+        // login and later Kobo syncs both need to decrypt it in the same process.
+        private static RijndaelManaged ConnectionCipher(byte[] salt)
+        {
+            RijndaelManaged aes = new RijndaelManaged();
+            aes.KeySize = 256;
+            aes.BlockSize = 128;
+            aes.Padding = PaddingMode.PKCS7;
+            aes.Mode = CipherMode.CFB;
+            using (Rfc2898DeriveBytes key = new Rfc2898DeriveBytes(Encoding.UTF8.GetBytes(password),salt,50000))
+            {
+                aes.Key = key.GetBytes(32);
+                aes.IV = key.GetBytes(16);
+            }
+            return aes;
+        }
+
+        public static string ReadConnectionFile(string path)
+        {
+            using (FileStream file = File.OpenRead(path))
+            {
+                byte[] salt = new byte[32];
+                if (file.Read(salt,0,salt.Length) != salt.Length) throw new CryptographicException("Invalid encrypted connection file.");
+                using (RijndaelManaged aes = ConnectionCipher(salt))
+                using (CryptoStream crypto = new CryptoStream(file,aes.CreateDecryptor(),CryptoStreamMode.Read))
+                using (StreamReader reader = new StreamReader(crypto,Encoding.UTF8,true))
+                    return reader.ReadToEnd();
+            }
+        }
+
+        public static void WriteConnectionFile(string input, string output)
+        {
+            byte[] salt = GenerateSalt();
+            using (RijndaelManaged aes = ConnectionCipher(salt))
+            using (FileStream file = new FileStream(output,FileMode.Create,FileAccess.Write))
+            {
+                file.Write(salt,0,salt.Length);
+                using (CryptoStream crypto = new CryptoStream(file,aes.CreateEncryptor(),CryptoStreamMode.Write))
+                using (FileStream plain = File.OpenRead(input)) plain.CopyTo(crypto);
+            }
         }
 
         public static string EncryptString(SecureString input)

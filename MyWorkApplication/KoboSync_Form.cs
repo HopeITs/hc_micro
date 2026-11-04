@@ -12,8 +12,6 @@ namespace MyWorkApplication
     {
         private const int PBM_SETBARCOLOR = 0x0409;
         private const int PBM_SETBKCOLOR = 0x2001;
-        private const string KoboServerUrl = "https://kf.kobotoolbox.org";
-        private const string KoboToken = "a17ba83c2c73e6a7141e42a5b9553b1bc8c7c13a";
         private bool closeAfterSync = false;
 
         [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
@@ -73,20 +71,10 @@ namespace MyWorkApplication
                 if (Sync_backgroundWorker.IsBusy)
                     return;
 
-                if (string.IsNullOrWhiteSpace(KoboServerUrl))
-                {
-                    MessageBox.Show("رابط كوبو غير مضبوط في البرنامج.", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                if (string.IsNullOrWhiteSpace(KoboToken))
-                {
-                    MessageBox.Show("رمز الدخول إلى كوبو غير مضبوط في البرنامج.", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+                KoboConnectionSettings settings = KoboConnectionSettings.Load();
 
                 SetSyncState(true);
-                Sync_backgroundWorker.RunWorkerAsync(new string[] { KoboServerUrl, KoboToken });
+                Sync_backgroundWorker.RunWorkerAsync(new string[] { settings.ServerUrl, settings.Token });
             }
             catch (Exception ex)
             {
