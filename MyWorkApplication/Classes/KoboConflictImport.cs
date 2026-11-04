@@ -29,7 +29,7 @@ JOIN kobo_submission s ON s.ID=r.Submission_ID
 JOIN kobo_form_mapping f ON BINARY f.Kobo_Form_UID=BINARY s.Kobo_Form_ID
 WHERE r.MicroProject_ID=@p AND r.Person_ID=@person AND r.Visit_Number=@n AND r.Visit_Kind=@k AND r.Visit_Date=@d
 AND s.ID<>@s AND s.Kobo_Is_Deleted=0 AND s.Sync_Status IN ('local_inserted','local_updated')
-AND f.Visit_Category=@category AND
+AND (f.Visit_Category=@category OR (@category IN ('agriculture','livestock') AND f.Visit_Type='final' AND f.Visit_Category='general')) AND
 ((s.Local_Table_Name='mevisit' AND s.Local_Record_ID=r.Legacy_Visit_ID) OR
 (s.Local_Table_Name='kobo_monitoring_record' AND s.Local_Record_ID=r.Submission_ID)) FOR UPDATE",
                 "@p",project,"@person",person,"@n",number,"@k",kind,"@d",date,"@s",source,"@category",category);

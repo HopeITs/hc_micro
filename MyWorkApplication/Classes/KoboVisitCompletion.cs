@@ -37,7 +37,8 @@ WHERE mp.MP_ID=visit.MicroProject_ID AND mt.Name LIKE '%طاقة شمسية%') T
 FROM visit WHERE Date IS NOT NULL";
             if (kobo)
             {
-                legacy += @" UNION ALL SELECT r.MicroProject_ID,r.Visit_Number,r.Visit_Kind,r.Visit_Date,(r.Visit_Number='4'),f.Visit_Category
+                legacy += @" UNION ALL SELECT r.MicroProject_ID,r.Visit_Number,r.Visit_Kind,r.Visit_Date,
+(r.Visit_Number='4' AND (f.Visit_Category NOT IN ('agriculture','livestock') OR f.Visit_Type='final')),f.Visit_Category
 FROM kobo_monitoring_record r JOIN kobo_submission s ON s.ID=r.Submission_ID
 JOIN kobo_form_mapping f ON BINARY f.Kobo_Form_UID=BINARY s.Kobo_Form_ID
 WHERE s.Kobo_Is_Deleted=0 AND s.Sync_Status IN ('local_inserted','local_updated')
@@ -102,9 +103,10 @@ WHERE Pay_ID=-21 AND User_ID IS NULL AND Date IS NOT NULL");
 
         public static void Apply(MySqlConnection c, MySqlTransaction t, int project, string kind, string number, string formType, DateTime date, string category)
         {
-            if(category=="agriculture" || category=="livestock") return;
             int stage;
             if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out stage) || stage < 1 || stage > 5) return;
+            if (KoboProductionSchedule.IsProduction(category) && stage == 4 && formType != "final")
+                throw new InvalidOperationException("لا يمكن إكمال الزيارة النهائية للزراعة أو الثروة الحيوانية من استمارة المتابعة. استخدم استمارة الزيارة النهائية في كوبو.");
             List<string> names = new List<string>();
             names.Add("Visit M" + stage + "-" + (kind == "v" ? "V" : "O"));
             if (stage == 4) names.Add("Visit MFinal-" + (kind == "v" ? "V" : "O"));
@@ -117,11 +119,11 @@ WHERE MicroProject_ID=@p AND Task_ID=@task AND State=0", "@p", project, "@task",
 
         public static void ApplyOpening(MySqlConnection c,MySqlTransaction t,int project,string kind,DateTime date,string category)
         {
-            if(category=="agriculture" || category=="livestock") return;
             string body="Visit Opening-"+(kind=="V-op"?"V":"O")+(category=="energy"?" (Solar)":"");
             CompleteReminders(c,t,project,new List<string>{body},date);
             KoboMonitoringImporter.Write(c,t,"UPDATE task_microproject SET State=1,Date=@d WHERE MicroProject_ID=@p AND Task_ID=25 AND State=0",
                 "@d",date.Date,"@p",project);
+            if (KoboProductionSchedule.IsProduction(category)) KoboProductionSchedule.Opening(c,t,project,date);
         }
 
         private static void CompleteReminders(MySqlConnection c,MySqlTransaction t,int project,List<string> names,DateTime date)

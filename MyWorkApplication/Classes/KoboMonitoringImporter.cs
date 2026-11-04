@@ -27,7 +27,28 @@ namespace MyWorkApplication.Classes
             KoboLocalVisitImportResult result = new KoboLocalVisitImportResult();
             DataTable rows = submissions.Get_Submissions_For_Local_Import(null, true);
             bool loaded = false;
-            foreach (DataRow row in rows.Rows)
+            // Replay production forms in actual visit order, not upload order (offline submissions can arrive late).
+            List<DataRow> ordered = new List<DataRow>();
+            Dictionary<DataRow,DateTime> productionDates = new Dictionary<DataRow,DateTime>();
+            Dictionary<DataRow,int> originalOrder = new Dictionary<DataRow,int>();
+            foreach (DataRow item in rows.Rows)
+            {
+                originalOrder[item] = ordered.Count;
+                ordered.Add(item);
+                if (!KoboProductionSchedule.IsProduction(item["Visit_Category"].ToString().ToLowerInvariant())) continue;
+                try { productionDates[item] = ResolveDate(ParseSubmission(item["Raw_JSON"].ToString())); }
+                catch { productionDates[item] = DateTime.MaxValue; }
+            }
+            ordered.Sort(delegate(DataRow a, DataRow b)
+            {
+                DateTime left, right;
+                bool first = productionDates.TryGetValue(a,out left), second = productionDates.TryGetValue(b,out right);
+                if (!first && !second) return originalOrder[a].CompareTo(originalOrder[b]);
+                if (first != second) return first ? 1 : -1;
+                int comparison = left.CompareTo(right);
+                return comparison != 0 ? comparison : Convert.ToInt32(a["ID"]).CompareTo(Convert.ToInt32(b["ID"]));
+            });
+            foreach (DataRow row in ordered)
             {
                 if (onlySubmission.HasValue && Convert.ToInt32(row["ID"]) != onlySubmission.Value) continue;
                 string type = row["Visit_Type"].ToString().ToLowerInvariant();
@@ -119,12 +140,26 @@ namespace MyWorkApplication.Classes
                     {
                         if(Query(connection,transaction,"SELECT MP_ID FROM microproject WHERE MP_ID=@p FOR UPDATE","@p",project).Rows.Count==0)
                             throw new InvalidOperationException(KoboSyncUserMessages.MissingProject(project,connection.Database));
+                        if (row["Visit_Type"].ToString().Equals("final",StringComparison.OrdinalIgnoreCase) && category == "general")
+                        {
+                            DataTable projectType = Query(connection,transaction,@"SELECT mt.Name FROM microproject mp
+JOIN microprojecttype mt ON mt.ID=mp.MP_Type_ID WHERE mp.MP_ID=@p","@p",project);
+                            if (projectType.Rows.Count == 1)
+                                category = KoboProductionSchedule.FinalCategory(category,"final",projectType.Rows[0][0].ToString());
+                        }
                         DataTable relationships = Query(connection, transaction, @"SELECT DISTINCT pmp.Person_ID, pmp.PersonType,
 p.P_FirstName, p.P_LastName, p.P_FatherName
 FROM person_microproject pmp LEFT JOIN person p ON p.P_ID=pmp.Person_ID
 WHERE pmp.MicroProject_ID = @project", "@project", project);
                         DataRow participant = KoboPersonReview.Resolve(connection, transaction, submissionId, project, beneficiaryName, row["Raw_JSON"].ToString(), relationships);
                         int person = Convert.ToInt32(participant["Person_ID"]);
+                        if (KoboProductionSchedule.IsProduction(category))
+                        {
+                            number = KoboProductionSchedule.ResolveStage(connection,transaction,project,person,submissionId,date,category,
+                                row["Visit_Type"].ToString().ToLowerInvariant()).ToString(CultureInfo.InvariantCulture);
+                            if (number == "1" && !KoboProductionSchedule.ProductionStarted(data,category).HasValue)
+                                throw new InvalidOperationException("إجابة سؤال بدء الإنتاج غير موجودة أو غير واضحة. يرجى تصحيح الاستمارة في كوبو ثم إعادة المزامنة لتحديد الزيارة التالية.");
+                        }
                         string role = participant["PersonType"].ToString().Trim();
                         DataTable projects = Query(connection, transaction, @"SELECT DISTINCT MicroProject_ID
 FROM person_microproject WHERE Person_ID = @person", "@person", person);
@@ -160,6 +195,8 @@ FROM kobo_submission WHERE ID = @id FOR UPDATE", "@id", submissionId);
 Local_Record_ID = @id, Sync_Status = @status, Error_Message = NULL WHERE ID = @id",
                                 "@id", submissionId, "@status", updated ? "local_updated" : "local_inserted");
                             KoboVisitCompletion.Apply(connection, transaction, project, kind, number, row["Visit_Type"].ToString().ToLowerInvariant(), date, category);
+                            if (KoboProductionSchedule.IsProduction(category))
+                                KoboProductionSchedule.Apply(connection,transaction,project,person,int.Parse(number),date,category,data);
                             transaction.Commit();
                             if (updated) result.UpdatedCount++; else result.ImportedCount++;
                             return;
@@ -222,6 +259,8 @@ WHERE Local_Table_Name = 'mevisit' AND Local_Record_ID = @visit AND ID <> @submi
 Local_Record_ID = @visit, Sync_Status = @status, Error_Message = NULL
 WHERE ID = @id", "@visit", visitId, "@status", updated ? "local_updated" : "local_inserted", "@id", submissionId);
                         KoboVisitCompletion.Apply(connection, transaction, project, kind, number, row["Visit_Type"].ToString().ToLowerInvariant(), date, category);
+                        if (KoboProductionSchedule.IsProduction(category))
+                            KoboProductionSchedule.Apply(connection,transaction,project,person,int.Parse(number),date,category,data);
                         transaction.Commit();
                         if (updated) result.UpdatedCount++; else result.ImportedCount++;
                     }

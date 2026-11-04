@@ -745,54 +745,8 @@ namespace MyWorkApplication
             // زيارة الافتتاحية //updated
             DateTime OpeningVisit_date = LoanDate_DateTimePicker.Value.AddDays(5);
 
-            // أول زيارة M&E
-            //في الشهر الاقرب للافتتاحية اما رابع او حادي عشر 
-
-            DateTime MEVisit_reference_date = OpeningVisit_date.AddMonths(2); // كرمال تكون ابعد
-            DateTime M1_Visit_date = MEVisit_reference_date;
-            DateTime M2_Visit_date, M3_Visit_date, M4_Visit_date, M5_Visit_date;
-            M2_Visit_date = M3_Visit_date = M4_Visit_date = M5_Visit_date = DateTime.Now;
-
-            string day, month, year;
-            day = MEVisit_reference_date.Day.ToString();
-            if (MEVisit_reference_date.Day == 31) day = "30";
-            year = MEVisit_reference_date.Year.ToString();
-
-            if (MEVisit_reference_date.Month >= 1 && MEVisit_reference_date.Month < 4)
-            {
-                month = "04";
-                string dateString = year + "-" + month + "-" + day;
-                M1_Visit_date = DateTime.Parse(dateString);
-
-                M2_Visit_date = M1_Visit_date.AddMonths(7); //11
-                M3_Visit_date = M2_Visit_date.AddMonths(5); //4
-                M4_Visit_date = M3_Visit_date.AddMonths(7); //11
-                M5_Visit_date = M4_Visit_date.AddMonths(5); //4 
-            }
-            else if (MEVisit_reference_date.Month >= 4 && MEVisit_reference_date.Month < 11)
-            {
-                month = "11";
-                string dateString = year + "-" + month + "-" + day;
-                M1_Visit_date = DateTime.Parse(dateString);
-
-                M2_Visit_date = M1_Visit_date.AddMonths(5); //4
-                M3_Visit_date = M2_Visit_date.AddMonths(7); //11
-                M4_Visit_date = M3_Visit_date.AddMonths(5); //4
-                M5_Visit_date = M4_Visit_date.AddMonths(7); //11 
-            }
-            else if (MEVisit_reference_date.Month >= 11) //should turn to the next year
-            {
-                month = "04";
-                MEVisit_reference_date = MEVisit_reference_date.AddYears(1);
-                year = MEVisit_reference_date.Year.ToString();
-                string dateString = year + "-" + month + "-" + day;
-                M1_Visit_date = DateTime.Parse(dateString);
-
-                M2_Visit_date = M1_Visit_date.AddMonths(7); //11
-                M3_Visit_date = M2_Visit_date.AddMonths(5); //4
-                M4_Visit_date = M3_Visit_date.AddMonths(7); //11
-                M5_Visit_date = M4_Visit_date.AddMonths(5); //4 
-            }
+            // Production answers decide the remaining visits after M1 is synced.
+            DateTime M1_Visit_date = OpeningVisit_date.AddMonths(6);
 
             //Send to M&E//
             if (User_IDs.Count == 0)
@@ -809,14 +763,6 @@ namespace MyWorkApplication
                        Person_Name_textBox.Text, MicroProject_ID, u, Program.userID, -21);
 
                     userNotification.Insert_UserNotification(M1_Visit_date.ToString("yyyy/MM/dd"), "Visit M1-" + SubCategory,
-                        Person_Name_textBox.Text, MicroProject_ID, u, Program.userID, -21);
-                    userNotification.Insert_UserNotification(M2_Visit_date.ToString("yyyy/MM/dd"), "Visit M2-" + SubCategory,
-                        Person_Name_textBox.Text, MicroProject_ID, u, Program.userID, -21);
-                    userNotification.Insert_UserNotification(M3_Visit_date.ToString("yyyy/MM/dd"), "Visit M3-" + SubCategory,
-                        Person_Name_textBox.Text, MicroProject_ID, u, Program.userID, -21);
-                    userNotification.Insert_UserNotification(M4_Visit_date.ToString("yyyy/MM/dd"), "Visit M4-" + SubCategory,
-                        Person_Name_textBox.Text, MicroProject_ID, u, Program.userID, -21);
-                    userNotification.Insert_UserNotification(M5_Visit_date.ToString("yyyy/MM/dd"), "Visit M5-" + SubCategory,
                         Person_Name_textBox.Text, MicroProject_ID, u, Program.userID, -21);
                 }
             l.Insert_Log("Insert M&E visits notifications of:" + MicroProject_ID + " : " + Person_Name_textBox.Text + " ",
@@ -981,7 +927,7 @@ namespace MyWorkApplication
                         l.Insert_Log("Delete visit notifications of:" + MicroProject_ID + " : " + Person_Name_textBox.Text
                             , "Loan", Program.UserName, DateTime.Now);
 
-                        if (type.Contains("زراع"))
+                        if (KoboProductionSchedule.IsProductionProject(type))
                             generate_me_agricultural_visits_notifications();
                         else if(type.Contains("طاقة شمسية"))
                             generate_me_solar_visits_notifications(); 
