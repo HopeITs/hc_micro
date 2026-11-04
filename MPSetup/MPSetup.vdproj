@@ -2212,7 +2212,7 @@
                 {
                 "Name" = "8:.NET Framework"
                 "Message" = "8:[VSDNETMSG]"
-                "FrameworkVersion" = "8:v4.6.1                                    "
+                "FrameworkVersion" = "8:v4.6.1                                     "
                 "AllowLaterVersions" = "11:FALSE"
                 "InstallUrl" = "8:http://go.microsoft.com/fwlink/?LinkId=671728"
                 }
@@ -7082,15 +7082,15 @@
         {
         "Name" = "8:Microsoft Visual Studio"
         "ProductName" = "8:Micro Projects"
-        "ProductCode" = "8:{23804ADE-8739-43FE-B24B-46E71D36BAB5}"
-        "PackageCode" = "8:{B5DF7391-5942-4524-B2A2-8D91E3B7EE09}"
+        "ProductCode" = "8:{DAB6B5A8-26BD-4489-8BD7-C1C365EA2A39}"
+        "PackageCode" = "8:{F4C80F47-B8F8-407D-9A51-DFA1132DACC1}"
         "UpgradeCode" = "8:{1682D02F-9ACB-401D-BF5F-6B2DE072EC05}"
         "AspNetVersion" = "8:4.0.30319.0"
         "RestartWWWService" = "11:FALSE"
         "RemovePreviousVersions" = "11:TRUE"
         "DetectNewerInstalledVersion" = "11:TRUE"
         "InstallAllUsers" = "11:TRUE"
-        "ProductVersion" = "8:4.0.42"
+        "ProductVersion" = "8:4.0.43"
         "Manufacturer" = "8:Hope Center"
         "ARPHELPTELEPHONE" = "8:"
         "ARPHELPLINK" = "8:"
