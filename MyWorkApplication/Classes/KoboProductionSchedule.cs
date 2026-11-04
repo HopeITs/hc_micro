@@ -143,8 +143,8 @@ AND NOT (Body=@b AND Date=@d)","@b",body,"@d",due);
             KoboMonitoringImporter.Write(c,t,@"UPDATE user_notification n JOIN kobo_visit_schedule k ON k.Notification_ID=n.ID
 SET n.Seen=0,k.Retired=0 WHERE n.MicroProject_ID=@p AND n.Pay_ID=-21 AND n.User_ID IS NULL
 AND n.Body=@b AND n.Date=@d AND k.Retired=1","@p",project,"@b",body,"@d",due);
-            KoboMonitoringImporter.Write(c,t,@"INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Sender_ID,Pay_ID)
-SELECT @d,@b,0,@name,@p,NULL,@sender,-21 FROM DUAL WHERE NOT EXISTS
+            KoboMonitoringImporter.Write(c,t,@"INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Sender_ID,Pay_ID,Note)
+SELECT @d,@b,0,@name,@p,NULL,@sender,-21,'' FROM DUAL WHERE NOT EXISTS
 (SELECT 1 FROM user_notification WHERE MicroProject_ID=@p AND Pay_ID=-21 AND User_ID IS NULL AND Body=@b AND Date=@d)",
                 "@d",due,"@b",body,"@name",caption,"@p",project,"@sender",Program.userID);
         }

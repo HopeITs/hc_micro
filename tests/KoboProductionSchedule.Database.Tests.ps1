@@ -29,8 +29,9 @@ try{
     $verified=$true
     Sql 'DROP DATABASE IF EXISTS kobo_production_schedule_test; CREATE DATABASE kobo_production_schedule_test CHARACTER SET utf8mb4;'
     $c.ChangeDatabase('kobo_production_schedule_test')
+    Sql "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION';"
     Sql @'
-CREATE TABLE user_notification(ID INT AUTO_INCREMENT PRIMARY KEY,Date DATE,Body VARCHAR(100),Seen INT,P_Name VARCHAR(200),MicroProject_ID INT,User_ID INT NULL,Sender_ID INT,Pay_ID INT) ENGINE=InnoDB;
+CREATE TABLE user_notification(ID INT AUTO_INCREMENT PRIMARY KEY,Date DATE DEFAULT NULL,Body MEDIUMTEXT NOT NULL,Seen INT NOT NULL,P_Name TINYTEXT NOT NULL,MicroProject_ID INT DEFAULT NULL,User_ID INT DEFAULT NULL,Sender_ID INT DEFAULT NULL,Pay_ID INT DEFAULT NULL,Note TEXT NOT NULL) ENGINE=InnoDB;
 CREATE TABLE kobo_visit_schedule(Notification_ID INT PRIMARY KEY,Retired TINYINT NOT NULL DEFAULT 0) ENGINE=InnoDB;
 CREATE TABLE task_microproject(MicroProject_ID INT,Task_ID INT,State INT,Date DATE) ENGINE=InnoDB;
 INSERT INTO task_microproject VALUES(20,26,0,NULL),(20,27,0,NULL),(20,29,0,NULL);
@@ -40,17 +41,19 @@ CREATE TABLE kobo_monitoring_record(Submission_ID INT PRIMARY KEY,MicroProject_I
 CREATE TABLE kobo_form_mapping(Kobo_Form_UID VARCHAR(100),LocalDatabase VARCHAR(100),Visit_Category VARCHAR(30),Visit_Type VARCHAR(30)) ENGINE=InnoDB;
 INSERT INTO person VALUES(101,'Test','Beneficiary');
 INSERT INTO kobo_form_mapping VALUES('agriculture',DATABASE(),'agriculture','monitoring'),('livestock',DATABASE(),'livestock','monitoring'),('shared-final',DATABASE(),'general','final');
-INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Sender_ID,Pay_ID) VALUES
-('2026-01-31','Visit Opening-O',1,'Test',20,NULL,1,-21),
-('2026-04-30','Visit M1-O',0,'Test',20,NULL,1,-21),
-('2026-11-30','Visit M2-O',0,'Test',20,NULL,1,-21),
-('2027-04-30','Visit M3-O',0,'Test',20,NULL,1,-21),
-('2027-04-30','Visit M3-O',0,'Other project',21,NULL,1,-21);
+INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Sender_ID,Pay_ID,Note) VALUES
+('2026-01-31','Visit Opening-O',1,'Test',20,NULL,1,-21,'Existing note'),
+('2026-04-30','Visit M1-O',0,'Test',20,NULL,1,-21,''),
+('2026-11-30','Visit M2-O',0,'Test',20,NULL,1,-21,''),
+('2027-04-30','Visit M3-O',0,'Test',20,NULL,1,-21,''),
+('2027-04-30','Visit M3-O',0,'Other project',21,NULL,1,-21,'');
 '@
     $t=$c.BeginTransaction();try{$type.GetMethod('Opening').Invoke($null,@($c.PSObject.BaseObject,$t.PSObject.BaseObject,20,[datetime]'2026-02-01'))|Out-Null;$t.Commit()}finally{$t.Dispose()}
     Check ((Value "SELECT COUNT(*) FROM user_notification WHERE MicroProject_ID=20 AND Seen=0") -eq 1) 'Opening leaves only M1 pending'
     Check ((Value "SELECT COUNT(*) FROM user_notification WHERE Body='Visit M1-O' AND Date='2026-07-31' AND Seen=0") -eq 1) 'Repair old April/November schedule to six months after Opening'
     Check ((Value 'SELECT Seen FROM user_notification WHERE MicroProject_ID=21') -eq 0) 'Never change another project'
+    Check ((Value "SELECT Note FROM user_notification WHERE Body='Visit M1-O' AND Date='2026-07-31'") -eq '') 'New reminders explicitly supply the required empty Note in strict mode'
+    Check ((Value "SELECT Note FROM user_notification WHERE Body='Visit Opening-O'") -eq 'Existing note') 'Existing reminder notes must be preserved'
     $resolve=$type.GetMethod('ResolveStage')
     Check ($resolve.Invoke($null,@($c.PSObject.BaseObject,$null,20,101,1,[datetime]'2026-08-31','agriculture','monitoring')) -eq 1) 'First production visit resolves to M1'
     Apply 1 '2026-08-31' 'yes'
@@ -124,8 +127,8 @@ INSERT INTO person_microproject VALUES(20,101);
 INSERT INTO kobo_submission(ID,Raw_JSON,Kobo_Is_Deleted,Sync_Status,Kobo_Form_ID,Kobo_Submission_Time,Local_Record_ID)
 VALUES(12,'{}',0,'local_inserted','livestock','2027-03-01',12);
 INSERT INTO kobo_monitoring_record(Submission_ID,MicroProject_ID,Person_ID,Visit_Date,Visit_Number) VALUES(12,30,101,'2027-02-28','4');
-INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Sender_ID,Pay_ID)
-VALUES('2027-02-28','Visit MFinal-O',0,'Test',30,NULL,1,-21);
+INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Sender_ID,Pay_ID,Note)
+VALUES('2027-02-28','Visit MFinal-O',0,'Test',30,NULL,1,-21,'');
 '@
     $notifications=New-Object Data.DataTable
     [void]$notifications.Columns.Add('رقم المشروع',[int]);[void]$notifications.Columns.Add('نوع الزيارة')
