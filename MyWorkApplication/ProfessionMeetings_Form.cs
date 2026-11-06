@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
@@ -28,6 +29,14 @@ namespace MyWorkApplication
         private readonly Dictionary<string, int> optionIds = new Dictionary<string, int>();
         private readonly Dictionary<string, int> userIdsByName = new Dictionary<string, int>();
         private readonly Dictionary<int, DataTable> projectBeneficiaries = new Dictionary<int, DataTable>();
+        private readonly HashSet<int> selectedCareerIds = new HashSet<int>();
+
+        private sealed class MeetingCareerChoice
+        {
+            public int Id { get; set; }
+            public string Name { get; set; }
+            public override string ToString() { return Name; }
+        }
 
         public ProfessionMeetings_Form()
             : this(null)
@@ -328,6 +337,7 @@ namespace MyWorkApplication
             BackColor = formBackColor;
             ForeColor = textColor;
             ApplyApplicationNewStyleToControl(mainLayoutPanel, formBackColor, textColor, inputBackColor, inputForeColor);
+            StyleCareerChoices();
 
             title_label.ForeColor = lightTheme ? NewTheme.light_red : NewTheme.light_white;
 
@@ -463,7 +473,16 @@ namespace MyWorkApplication
 
         private void professionCareer_comboBox_DrawItem(object sender, DrawItemEventArgs e)
         {
-            DrawCenteredComboBoxItem(sender, e);
+            string names = professionDataSet == null ? string.Empty : string.Join(", ",
+                professionDataSet.Tables[1].AsEnumerable()
+                    .Where(row => selectedCareerIds.Contains(Convert.ToInt32(row["ID"])))
+                    .Select(row => row["Name"].ToString()));
+            using (Brush background = new SolidBrush(professionCareer_comboBox.BackColor))
+                e.Graphics.FillRectangle(background, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, names,
+                professionCareer_comboBox.Font, e.Bounds, professionCareer_comboBox.ForeColor,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.RightToLeft | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
         }
 
         private void DrawCenteredComboBoxItem(object sender, DrawItemEventArgs e)
@@ -502,7 +521,7 @@ namespace MyWorkApplication
             professionDataSet = GetProfessionDataSet();
 
             professionSubCategory_comboBox.SelectedIndexChanged -= professionSubCategory_comboBox_SelectedIndexChanged;
-            professionCareer_comboBox.SelectedIndexChanged -= professionCareer_comboBox_SelectedIndexChanged;
+            professionCareer_comboBox.CheckBoxCheckedChanged -= professionCareer_comboBox_SelectedIndexChanged;
 
             professionSubCategory_comboBox.DataSource = null;
             professionSubCategory_comboBox.DisplayMember = "Name";
@@ -513,7 +532,7 @@ namespace MyWorkApplication
             BindCareerComboBox(string.Empty);
 
             professionSubCategory_comboBox.SelectedIndexChanged += professionSubCategory_comboBox_SelectedIndexChanged;
-            professionCareer_comboBox.SelectedIndexChanged += professionCareer_comboBox_SelectedIndexChanged;
+            professionCareer_comboBox.CheckBoxCheckedChanged += professionCareer_comboBox_SelectedIndexChanged;
 
             professionProjectsTable = CreateProjectLookupTable();
             ConfigureProjectComboColumns(professionProjectsTable);
@@ -563,47 +582,37 @@ namespace MyWorkApplication
             if (professionDataSet == null || professionDataSet.Tables.Count < 2)
                 return;
 
-            professionCareer_comboBox.DataSource = null;
-            professionCareer_comboBox.DisplayMember = "Name";
-            professionCareer_comboBox.ValueMember = "ID";
-
-            if (string.IsNullOrWhiteSpace(subCategoryId))
+            bool previousLoading = loadingProfessionProjects;
+            loadingProfessionProjects = true;
+            try
             {
-                professionCareer_comboBox.DataSource = professionDataSet.Tables[1];
-                professionCareer_comboBox.SelectedIndex = -1;
-                return;
+                // Force the existing control to discard stale wrappers even when item counts match.
+                professionCareer_comboBox.Clear();
+                professionCareer_comboBox.ClearSelection();
+                foreach (DataRow row in professionDataSet.Tables[1].Rows)
+                {
+                    int id = Convert.ToInt32(row["ID"]);
+                    // Keep checked careers visible even when the category filter changes.
+                    if (string.IsNullOrWhiteSpace(subCategoryId) ||
+                        row["SubCategory_ID"].ToString() == subCategoryId || selectedCareerIds.Contains(id))
+                        professionCareer_comboBox.Items.Add(new MeetingCareerChoice { Id = id, Name = row["Name"].ToString() });
+                }
+                foreach (var item in professionCareer_comboBox.CheckBoxItems)
+                {
+                    MeetingCareerChoice choice = item.ComboBoxItem as MeetingCareerChoice;
+                    if (choice != null)
+                        item.Checked = selectedCareerIds.Contains(choice.Id);
+                }
+                StyleCareerChoices();
             }
-
-            DataRow[] rows = professionDataSet.Tables[1].Select("SubCategory_ID=" + subCategoryId);
-            DataTable selectedRows = professionDataSet.Tables[1].Copy();
-            selectedRows.Rows.Clear();
-
-            foreach (DataRow row in rows)
-                selectedRows.ImportRow(row);
-
-            professionCareer_comboBox.DataSource = selectedRows;
-            professionCareer_comboBox.SelectedIndex = -1;
+            finally { loadingProfessionProjects = previousLoading; }
         }
 
         private void professionSubCategory_comboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (professionSubCategory_comboBox.SelectedValue == null ||
-                professionSubCategory_comboBox.SelectedValue.GetType() == typeof(DataRowView))
+            if (loadingProfessionProjects || professionSubCategory_comboBox.SelectedValue is DataRowView)
                 return;
-
-            loadingProfessionProjects = true;
-            try
-            {
-                BindCareerComboBox(professionSubCategory_comboBox.SelectedValue.ToString());
-                projectBeneficiaries.Clear();
-                professionProjectsTable = CreateProjectLookupTable();
-                ConfigureProjectComboColumns(professionProjectsTable);
-                ClearParticipantProjectRows();
-            }
-            finally
-            {
-                loadingProfessionProjects = false;
-            }
+            BindCareerComboBox(Convert.ToString(professionSubCategory_comboBox.SelectedValue));
         }
 
         private void professionCareer_comboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -611,43 +620,93 @@ namespace MyWorkApplication
             if (loadingProfessionProjects)
                 return;
 
-            if (professionCareer_comboBox.SelectedValue == null ||
-                professionCareer_comboBox.SelectedValue.GetType() == typeof(DataRowView))
-                return;
+            selectedCareerIds.Clear();
+            foreach (var item in professionCareer_comboBox.CheckBoxItems)
+            {
+                MeetingCareerChoice choice = item.ComboBoxItem as MeetingCareerChoice;
+                if (choice != null && item.Checked)
+                    selectedCareerIds.Add(choice.Id);
+            }
+            SetProfessionMeetingDirty();
+            StyleCareerChoices();
+            try { RefreshProfessionProjects(); }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
+        }
 
-            int professionId;
-            if (!int.TryParse(professionCareer_comboBox.SelectedValue.ToString(), out professionId))
-                return;
-
-            loadingProfessionProjects = true;
+        private void RefreshProfessionProjects()
+        {
+            bool previousLoading = loadingProfessionProjects;
+            bool previousRefreshing = refreshingParticipantOptions;
+            loadingProfessionProjects = refreshingParticipantOptions = true;
             try
             {
-                professionProjectsTable = GetProjectsByProfession(professionId);
-                LoadProfessionBeneficiaries(professionId);
+                professionProjectsTable = GetProjectsByProfession();
+                LoadProfessionBeneficiaries();
                 ConfigureProjectComboColumns(professionProjectsTable);
-                ClearParticipantProjectRows();
             }
             finally
             {
-                loadingProfessionProjects = false;
+                loadingProfessionProjects = previousLoading;
+                refreshingParticipantOptions = previousRefreshing;
             }
         }
 
-        private DataTable GetProjectsByProfession(int professionId)
+        private void StyleCareerChoices()
         {
+            professionCareer_comboBox.DropDownControl.MinimumSize = new Size(360, 220);
+            professionCareer_comboBox.DropDownControl.Font = professionCareer_comboBox.Font;
+            professionCareer_comboBox.DropDownControl.RightToLeft = RightToLeft.Yes;
+            professionCareer_comboBox.DropDownControl.BackColor = professionCareer_comboBox.BackColor;
+            foreach (Control child in professionCareer_comboBox.DropDownControl.Controls)
+            {
+                child.BackColor = professionCareer_comboBox.BackColor;
+                child.ForeColor = professionCareer_comboBox.ForeColor;
+                child.Font = professionCareer_comboBox.Font;
+            }
+            professionCareer_comboBox.CheckBoxProperties.RightToLeft = RightToLeft.Yes;
+            professionCareer_comboBox.CheckBoxProperties.ForeColor = professionCareer_comboBox.ForeColor;
+            List<string> names = new List<string>();
+            foreach (var item in professionCareer_comboBox.CheckBoxItems)
+            {
+                item.Font = professionCareer_comboBox.Font;
+                item.BackColor = professionCareer_comboBox.BackColor;
+                if (item.Checked && item.ComboBoxItem is MeetingCareerChoice)
+                    names.Add(item.Text);
+            }
+            professionCareers_toolTip.SetToolTip(professionCareer_comboBox, string.Join(Environment.NewLine, names));
+            professionCareer_comboBox.Invalidate();
+        }
+
+        private string AddSelectedCareerParameters(MySqlCommand command)
+        {
+            List<string> parameters = new List<string>();
+            foreach (int id in selectedCareerIds.OrderBy(id => id))
+            {
+                string name = "@Career" + parameters.Count;
+                parameters.Add(name);
+                command.Parameters.AddWithValue(name, id);
+            }
+            return string.Join(",", parameters);
+        }
+
+        private DataTable GetProjectsByProfession()
+        {
+            if (selectedCareerIds.Count == 0)
+                return CreateProjectLookupTable();
             Program.buildConnection();
             try
             {
+                MySqlCommand command = new MySqlCommand { Connection = Program.MyConn };
+                string careerParameters = AddSelectedCareerParameters(command);
                 string query = @"
                         SELECT MP.MP_ID AS ProjectId,
                                IFNULL(MP.MP_Name, '') AS ProjectName,
                                IFNULL(MP.MP_Speciality, '') AS ProjectSpeciality
                         FROM microproject MP
-                        WHERE MP.Career_ID = @CareerId
+                        WHERE MP.Career_ID IN (" + careerParameters + @")
                         ORDER BY MP.MP_ID DESC";
 
-                MySqlCommand command = new MySqlCommand(query, Program.MyConn);
-                command.Parameters.AddWithValue("@CareerId", professionId);
+                command.CommandText = query;
 
                 MySqlDataAdapter adapter = new MySqlDataAdapter(command);
                 DataTable table = new DataTable();
@@ -660,7 +719,7 @@ namespace MyWorkApplication
             }
         }
 
-        private void LoadProfessionBeneficiaries(int professionId)
+        private void LoadProfessionBeneficiaries()
         {
             projectBeneficiaries.Clear();
 
@@ -674,21 +733,24 @@ namespace MyWorkApplication
                 }
             }
 
+            if (selectedCareerIds.Count == 0)
+                return;
             Program.buildConnection();
             try
             {
+                MySqlCommand command = new MySqlCommand { Connection = Program.MyConn };
+                string careerParameters = AddSelectedCareerParameters(command);
                 string query = @"
-                        SELECT person_microproject.MicroProject_ID AS ProjectId,
+                        SELECT DISTINCT person_microproject.MicroProject_ID AS ProjectId,
                                person.P_ID AS ID,
                                CONCAT(P_FirstName, ' ', P_LastName, ' ابن/ة ', P_FatherName) AS Name
                         FROM person_microproject
                         LEFT JOIN person ON person.P_ID = person_microproject.Person_ID
                         LEFT JOIN microproject MP ON MP.MP_ID = person_microproject.MicroProject_ID
-                        WHERE MP.Career_ID = @CareerId
+                        WHERE MP.Career_ID IN (" + careerParameters + @")
                         ORDER BY Name ASC";
 
-                MySqlCommand command = new MySqlCommand(query, Program.MyConn);
-                command.Parameters.AddWithValue("@CareerId", professionId);
+                command.CommandText = query;
 
                 MySqlDataAdapter adapter = new MySqlDataAdapter(command);
                 DataTable table = new DataTable();
@@ -851,6 +913,13 @@ namespace MyWorkApplication
             if (projectCell == null)
                 return;
 
+            // Existing rows retain their project even if it is outside the current lookup.
+            List<object> retainedItems = new List<object>(projectItems);
+            int existingId;
+            if (projectCell.Value != null && int.TryParse(projectCell.Value.ToString(), out existingId) &&
+                !retainedItems.Contains(existingId))
+                retainedItems.Add(existingId);
+            projectItems = retainedItems.ToArray();
             object currentValue = NormalizeProjectValue(projectItems, projectCell.Value);
 
             projectCell.DataSource = null;
@@ -1751,15 +1820,16 @@ namespace MyWorkApplication
                     else
                     {
                         meetingId = InsertProfessionMeeting(transaction);
-                        SetProfessionMeetingUpdateMode(meetingId);
                     }
 
+                    SaveMeetingCareers(transaction, meetingId);
                     SaveSurveyAnswers(transaction, meetingId);
                     SaveMeetingMinutes(transaction, meetingId);
                     transaction.Commit();
                 }
 
                 Program.MyConn.Close();
+                SetProfessionMeetingUpdateMode(meetingId);
                 UpdateDeleteButtonVisibility();
                 ResetProfessionMeetingDirty();
 
@@ -1860,6 +1930,9 @@ namespace MyWorkApplication
                 }
 
                 ClearProfessionMeetingInputs();
+                selectedCareerIds.Clear();
+                foreach (DataRow career in dataSet.Tables[11].Rows)
+                    selectedCareerIds.Add(Convert.ToInt32(career["Career_ID"]));
                 LoadMeetingHeader(dataSet.Tables[0].Rows[0]);
                 LoadTextAnswers(dataSet.Tables[1]);
                 LoadOptionAnswers(dataSet.Tables[2]);
@@ -1955,7 +2028,10 @@ ORDER BY Sort_Order;
 SELECT Section_ID, Notes
 FROM profession_meeting_minute
 WHERE Meeting_ID = @MeetingId
-ORDER BY Section_ID;";
+ORDER BY Section_ID;
+
+SELECT Career_ID FROM profession_meeting_career
+WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
             MySqlCommand command = new MySqlCommand(query, Program.MyConn);
             command.Parameters.AddWithValue("@MeetingId", meetingId);
@@ -2033,24 +2109,9 @@ ORDER BY Section_ID;";
             try
             {
                 int? subCategoryId = GetIntValue(row, "SubCategory_ID");
-                int? careerId = GetIntValue(row, "Career_ID");
-
                 SetComboBoxSelectedValue(professionSubCategory_comboBox, subCategoryId);
                 BindCareerComboBox(subCategoryId.HasValue ? subCategoryId.Value.ToString() : string.Empty);
-                SetComboBoxSelectedValue(professionCareer_comboBox, careerId);
-
-                if (careerId.HasValue)
-                {
-                    professionProjectsTable = GetProjectsByProfession(careerId.Value);
-                    LoadProfessionBeneficiaries(careerId.Value);
-                }
-                else
-                {
-                    professionProjectsTable = CreateProjectLookupTable();
-                    projectBeneficiaries.Clear();
-                }
-
-                ConfigureProjectComboColumns(professionProjectsTable);
+                RefreshProfessionProjects();
             }
             finally
             {
@@ -2418,8 +2479,7 @@ ORDER BY Section_ID;";
 
         private bool ValidateBeforeSave()
         {
-            if (professionCareer_comboBox.SelectedValue == null ||
-                professionCareer_comboBox.SelectedValue.GetType() == typeof(DataRowView))
+            if (selectedCareerIds.Count == 0)
             {
                 MessageBox.Show("الرجاء اختيار المهنة");
                 return false;
@@ -2841,10 +2901,39 @@ LEFT JOIN profession_question q ON q.ID = o.Question_ID;";
                 optionIds[row["Number"].ToString() + "|" + row["Sort_Order"].ToString()] = Convert.ToInt32(row["ID"]);
         }
 
+        private int? GetMeetingSubCategoryId()
+        {
+            int? commonId = null;
+            bool first = true;
+            foreach (int id in selectedCareerIds)
+            {
+                DataRow row = professionDataSet.Tables[1].AsEnumerable()
+                    .FirstOrDefault(career => Convert.ToInt32(career["ID"]) == id);
+                if (row == null || row.IsNull("SubCategory_ID"))
+                    return null;
+                int categoryId = Convert.ToInt32(row["SubCategory_ID"]);
+                if (!first && commonId != categoryId)
+                    return null;
+                commonId = categoryId;
+                first = false;
+            }
+            return commonId;
+        }
+
+        private void SaveMeetingCareers(MySqlTransaction transaction, int meetingId)
+        {
+            ExecuteNonQuery(transaction, "DELETE FROM profession_meeting_career WHERE Meeting_ID=@MeetingId;",
+                Parameter("@MeetingId", meetingId));
+            foreach (int careerId in selectedCareerIds.OrderBy(id => id))
+                ExecuteNonQuery(transaction,
+                    "INSERT INTO profession_meeting_career (Meeting_ID,Career_ID) VALUES (@MeetingId,@CareerId);",
+                    Parameter("@MeetingId", meetingId), Parameter("@CareerId", careerId));
+        }
+
         private int InsertProfessionMeeting(MySqlTransaction transaction)
         {
-            int careerId = Convert.ToInt32(professionCareer_comboBox.SelectedValue);
-            object subCategoryId = DbValue(GetSelectedIntValue(professionSubCategory_comboBox));
+            int careerId = selectedCareerIds.Min();
+            object subCategoryId = DbValue(GetMeetingSubCategoryId());
             object paperRegistrarId = DbValue(GetUserIdByName(paperRegistrar_comboBox.Text));
 
             string query = @"
@@ -2878,8 +2967,8 @@ VALUES
 
         private void UpdateProfessionMeeting(MySqlTransaction transaction, int meetingId)
         {
-            int careerId = Convert.ToInt32(professionCareer_comboBox.SelectedValue);
-            object subCategoryId = DbValue(GetSelectedIntValue(professionSubCategory_comboBox));
+            int careerId = selectedCareerIds.Min();
+            object subCategoryId = DbValue(GetMeetingSubCategoryId());
             object paperRegistrarId = DbValue(GetUserIdByName(paperRegistrar_comboBox.Text));
 
             string query = @"

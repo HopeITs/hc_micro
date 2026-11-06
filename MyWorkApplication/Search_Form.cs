@@ -2426,15 +2426,23 @@ namespace MyWorkApplication
             try
             {
                 string condition = " WHERE 1 = 1 ";
+                string careerCondition = "";
 
                 if (Category_comboBox.Text != "" && Category_comboBox.Visible)
-                    condition += " and C.Name in (" + Program.getSelectedItems_CheckboxComboBox(Category_comboBox, true) + ")";
+                    careerCondition += " and filterCategory.Name in (" + Program.getSelectedItems_CheckboxComboBox(Category_comboBox, true) + ")";
 
                 if (SubCategory_comboBox.Text != "" && SubCategory_comboBox.Visible)
-                    condition += " and sub.Name in (" + Program.getSelectedItems_CheckboxComboBox(SubCategory_comboBox, true) + ")";
+                    careerCondition += " and filterSub.Name in (" + Program.getSelectedItems_CheckboxComboBox(SubCategory_comboBox, true) + ")";
 
                 if (Career_comboBox.Text != "" && Career_comboBox.Visible)
-                    condition += " and career.Name in (" + Program.getSelectedItems_CheckboxComboBox(Career_comboBox, true) + ")";
+                    careerCondition += " and filterCareer.Name in (" + Program.getSelectedItems_CheckboxComboBox(Career_comboBox, true) + ")";
+
+                if (careerCondition != "")
+                    condition += @" AND EXISTS (SELECT 1 FROM profession_meeting_career filterLink
+JOIN career filterCareer ON filterCareer.ID=filterLink.Career_ID
+LEFT JOIN subcategory filterSub ON filterSub.ID=filterCareer.SubCategory_ID
+LEFT JOIN category filterCategory ON filterCategory.ID=filterSub.Category_ID
+WHERE filterLink.Meeting_ID=pm.ID " + careerCondition + ")";
 
                 if (ApplyDate_checkBox.Checked)
                 {
@@ -2446,10 +2454,10 @@ namespace MyWorkApplication
                 string query = @"
 SELECT pm.ID AS 'رقم الاجتماع',
        pm.MeetingDate AS 'تاريخ الاجتماع',
-       IFNULL(career.Name_en, '') AS 'Career',
-       IFNULL(career.Name, '') AS 'المهنة',
-       IFNULL(C.Name, '') AS 'Category',
-       IFNULL(sub.Name, '') AS 'Sub Category',
+       IFNULL(careerSummary.EnglishNames, '') AS 'Career',
+       IFNULL(careerSummary.ArabicNames, '') AS 'المهنة',
+       IFNULL(careerSummary.CategoryNames, '') AS 'Category',
+       IFNULL(careerSummary.SubCategoryNames, '') AS 'Sub Category',
        IFNULL(pm.Place, '') AS 'المكان',
        IFNULL(pm.InvitedCount, 0) AS 'عدد المدعوين',
        IFNULL(pm.AttendanceCount, 0) AS 'عدد الحضور',
@@ -2458,9 +2466,18 @@ SELECT pm.ID AS 'رقم الاجتماع',
        IFNULL(programUser.UserName, '') AS 'مسجل الاستمارة على البرنامج',
        IFNULL(editorUser.UserName, '') AS 'تم التعديل من قبل'
 FROM profession_meeting pm
-LEFT JOIN career ON career.ID = pm.Career_ID
-LEFT JOIN subcategory sub ON sub.ID = pm.SubCategory_ID
-LEFT JOIN category C ON C.ID = sub.Category_ID
+LEFT JOIN (
+    SELECT link.Meeting_ID,
+           GROUP_CONCAT(DISTINCT career.Name_en ORDER BY career.Name_en SEPARATOR ', ') AS EnglishNames,
+           GROUP_CONCAT(DISTINCT career.Name ORDER BY career.Name SEPARATOR ', ') AS ArabicNames,
+           GROUP_CONCAT(DISTINCT C.Name ORDER BY C.Name SEPARATOR ', ') AS CategoryNames,
+           GROUP_CONCAT(DISTINCT sub.Name ORDER BY sub.Name SEPARATOR ', ') AS SubCategoryNames
+    FROM profession_meeting_career link
+    JOIN career ON career.ID=link.Career_ID
+    LEFT JOIN subcategory sub ON sub.ID=career.SubCategory_ID
+    LEFT JOIN category C ON C.ID=sub.Category_ID
+    GROUP BY link.Meeting_ID
+) careerSummary ON careerSummary.Meeting_ID=pm.ID
 LEFT JOIN `user` paperUser ON paperUser.UserID = pm.PaperRegistrar_UserID
 LEFT JOIN `user` programUser ON programUser.UserID = pm.ProgramRegistrar_UserID
 LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"

@@ -1,0 +1,17 @@
+PASS: Cross-category checks survive selector filtering
+PASS: Mixed categories project to NULL
+PASS: Project lookup combines both careers
+PASS: Checkbox selection marks form dirty
+PASS: Changing careers preserves participant rows and saved project
+PASS: Single category projection follows chosen career not selector
+PASS: Header and both canonical links persist atomically
+PASS: Rolled-back edit retains old header and links
+PASS: Reload restores all careers with NULL category
+PASS: RTL popup has inspectable stable width
+PASS: Popup follows dark theme colors
+PASS: Meeting list shows each meeting once
+PASS: Meeting list displays both selected careers
+PASS: Filtering by first career finds shared meeting once
+PASS: Filtering by second career includes legacy and shared meetings
+PASS: Compiled form loads in WinForms design surface
+TOTAL: 16

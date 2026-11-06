@@ -1,0 +1,68 @@
+{
+  "Environment": "Dedicated loopback MySQL 8.4.3",
+  "Database": "pm04_rehearsal_920fa6c04e07",
+  "ProductionWrites": false,
+  "Tests": [
+    {
+      "Test": "Unconfirmed target rejected",
+      "Passed": true
+    },
+    {
+      "Test": "Option identity conflict rejected before table upgrade",
+      "Passed": true
+    },
+    {
+      "Test": "Historical state and career backfill",
+      "Passed": true
+    },
+    {
+      "Test": "Historical values preserved",
+      "Passed": true
+    },
+    {
+      "Test": "Existing option IDs preserved and options seeded",
+      "Passed": true
+    },
+    {
+      "Test": "Untouched draft stores unknown header without answers",
+      "Passed": true
+    },
+    {
+      "Test": "Cross-category careers allowed; duplicates rejected",
+      "Passed": true
+    },
+    {
+      "Test": "Historical and newly finalized records reject downgrade",
+      "Passed": true
+    },
+    {
+      "Test": "Invalid state rejected even without strict SQL mode",
+      "Passed": true
+    },
+    {
+      "Test": "Attachment ownership and server-name uniqueness enforced",
+      "Passed": true
+    },
+    {
+      "Test": "Migration rerun preserves multiple careers and attachments",
+      "Passed": true
+    },
+    {
+      "Test": "Rerun does not resurrect a deliberately removed legacy career",
+      "Passed": true
+    },
+    {
+      "Test": "Unknown career foreign key rejected",
+      "Passed": true
+    },
+    {
+      "Test": "Meeting deletion cascades to new metadata only",
+      "Passed": true
+    },
+    {
+      "Test": "Baseline backup restores original data and schema",
+      "Passed": true
+    }
+  ],
+  "Scope": "Database migration only; no WinForms or real FTP tests"
+}

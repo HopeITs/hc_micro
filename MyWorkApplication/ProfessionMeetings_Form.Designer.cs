@@ -17,6 +17,7 @@
 
         private void InitializeComponent()
         {
+            this.components = new System.ComponentModel.Container();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
@@ -295,7 +296,8 @@
             this.profession_label = new System.Windows.Forms.Label();
             this.professionSelector_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.professionSubCategory_comboBox = new System.Windows.Forms.ComboBox();
-            this.professionCareer_comboBox = new System.Windows.Forms.ComboBox();
+            this.professionCareer_comboBox = new PresentationControls.CheckBoxComboBox();
+            this.professionCareers_toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.meetingDate_label = new System.Windows.Forms.Label();
             this.place_label = new System.Windows.Forms.Label();
             this.place_textBox = new System.Windows.Forms.TextBox();
@@ -3834,10 +3836,9 @@
             // professionCareer_comboBox
             // 
             this.professionCareer_comboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.professionCareer_comboBox.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Suggest;
-            this.professionCareer_comboBox.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
+            this.professionCareer_comboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.professionCareer_comboBox.BackColor = System.Drawing.Color.White;
-            this.professionCareer_comboBox.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawVariable;
+            this.professionCareer_comboBox.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
             this.professionCareer_comboBox.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.professionCareer_comboBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
             this.professionCareer_comboBox.FormattingEnabled = true;
@@ -3847,7 +3848,7 @@
             this.professionCareer_comboBox.Size = new System.Drawing.Size(104, 25);
             this.professionCareer_comboBox.TabIndex = 1;
             this.professionCareer_comboBox.DrawItem += new System.Windows.Forms.DrawItemEventHandler(this.professionCareer_comboBox_DrawItem);
-            this.professionCareer_comboBox.SelectedIndexChanged += new System.EventHandler(this.professionCareer_comboBox_SelectedIndexChanged);
+            this.professionCareer_comboBox.CheckBoxCheckedChanged += new System.EventHandler(this.professionCareer_comboBox_SelectedIndexChanged);
             // 
             // meetingDate_label
             // 
@@ -4675,7 +4676,8 @@
         private System.Windows.Forms.Label profession_label;
         private System.Windows.Forms.TableLayoutPanel professionSelector_tableLayoutPanel;
         private System.Windows.Forms.ComboBox professionSubCategory_comboBox;
-        private System.Windows.Forms.ComboBox professionCareer_comboBox;
+        private PresentationControls.CheckBoxComboBox professionCareer_comboBox;
+        private System.Windows.Forms.ToolTip professionCareers_toolTip;
         private System.Windows.Forms.Label meetingDate_label;
         private System.Windows.Forms.TextBox place_textBox;
         private System.Windows.Forms.Label invitedCount_label;

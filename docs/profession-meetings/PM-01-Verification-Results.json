@@ -1,0 +1,86 @@
+{
+  "VerificationKind": "Offline schema inventory and isolated production-method routing tests",
+  "DumpName": "hcsyria_micro_d (2).sql",
+  "DumpSHA256": "564477781A876066220903771559C1E3CF8C9BF697CDD540B53F4B50BA7BE3C0",
+  "ProfessionTablesCompared": 14,
+  "ColumnDifferences": [
+    {
+      "Table": "profession_meeting",
+      "RepositoryOnlyColumns": [
+        "Created_By_UserID",
+        "ChurchFunders_Note"
+      ],
+      "ExportOnlyColumns": []
+    },
+    {
+      "Table": "profession_meeting_answer",
+      "RepositoryOnlyColumns": [
+        "Rtf_Content"
+      ],
+      "ExportOnlyColumns": []
+    },
+    {
+      "Table": "profession_meeting_minute",
+      "RepositoryOnlyColumns": [
+        "Rtf_Content"
+      ],
+      "ExportOnlyColumns": []
+    },
+    {
+      "Table": "profession_meeting_participant",
+      "RepositoryOnlyColumns": [
+        "List_Type"
+      ],
+      "ExportOnlyColumns": []
+    },
+    {
+      "Table": "profession_meeting_season",
+      "RepositoryOnlyColumns": [],
+      "ExportOnlyColumns": [
+        "Season_Count"
+      ]
+    }
+  ],
+  "HistoricalDataAvailability": [
+    {
+      "Table": "profession_meeting",
+      "InsertStatements": 0
+    },
+    {
+      "Table": "profession_meeting_participant",
+      "InsertStatements": 0
+    },
+    {
+      "Table": "profession_meeting_minute",
+      "InsertStatements": 0
+    }
+  ],
+  "AttachmentRoutingTests": [
+    {
+      "Test": "Online mode uploads online only",
+      "Passed": true
+    },
+    {
+      "Test": "Local mode uploads local then online",
+      "Passed": true
+    },
+    {
+      "Test": "Online failure returns false",
+      "Passed": true
+    },
+    {
+      "Test": "Local failure stops before online",
+      "Passed": true
+    },
+    {
+      "Test": "Partial local success and online failure returns false",
+      "Passed": true
+    }
+  ],
+  "Limits": [
+    "No live schema claim",
+    "No historical meeting fixtures in this export",
+    "No real FTP upload or download performed",
+    "No migrations or application changes performed"
+  ]
+}
