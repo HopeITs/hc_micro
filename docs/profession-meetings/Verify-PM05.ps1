@@ -1,4 +1,8 @@
-param([string]$BuildDirectory=(Join-Path $PSScriptRoot 'PM05-Build'))
+param(
+    [string]$BuildDirectory=(Join-Path $PSScriptRoot 'PM05-Build'),
+    [string]$AdditionalTestSource,
+    [string]$ArtifactPrefix='PM-05'
+)
 $ErrorActionPreference='Stop'
 $bin='C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin'
 # PM04 prepares a fresh synthetic fixture and shuts its server down before UI checks.
@@ -32,12 +36,14 @@ INSERT INTO person_microproject VALUES(1,1),(1,1),(1,2);
 "@
     $sql | & "$bin\mysql.exe" --no-defaults --protocol=TCP --host=127.0.0.1 --port=33364 --user=root --default-character-set=utf8mb4
     if($LASTEXITCODE -ne 0){throw 'UI fixture preparation failed'}
-    $exe=Join-Path $BuildDirectory 'PM05-FormTests.exe'
-    & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:exe /platform:x86 "/out:$exe" /reference:System.Data.dll /reference:System.Data.DataSetExtensions.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Design.dll /reference:System.Windows.Forms.dll "/reference:$BuildDirectory\Micro Projects.exe" "/reference:$BuildDirectory\MySql.Data.dll" "/reference:$BuildDirectory\CheckBoxComboBox.dll" (Join-Path $PSScriptRoot 'PM05-FormTests.cs')
+    $exe=Join-Path $BuildDirectory "$ArtifactPrefix-FormTests.exe"
+    $additionalSources=@()
+    if($AdditionalTestSource){$additionalSources=@($AdditionalTestSource)}
+    & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:exe /platform:x86 "/out:$exe" /reference:System.Data.dll /reference:System.Data.DataSetExtensions.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Design.dll /reference:System.Windows.Forms.dll "/reference:$BuildDirectory\Micro Projects.exe" "/reference:$BuildDirectory\MySql.Data.dll" "/reference:$BuildDirectory\CheckBoxComboBox.dll" (Join-Path $PSScriptRoot 'PM05-FormTests.cs') @additionalSources
     if($LASTEXITCODE -ne 0){throw 'UI test compilation failed'}
-    $log=Join-Path $PSScriptRoot 'PM-05-TestResults.txt'
-    $errors=Join-Path $PSScriptRoot 'PM-05-TestErrors.txt'
-    $arguments=@($db,"`"$(Join-Path $PSScriptRoot 'PM-05-Form.png')`"","`"$(Join-Path $PSScriptRoot 'PM-05-Careers.png')`"")
+    $log=Join-Path $PSScriptRoot "$ArtifactPrefix-TestResults.txt"
+    $errors=Join-Path $PSScriptRoot "$ArtifactPrefix-TestErrors.txt"
+    $arguments=@($db,"`"$(Join-Path $PSScriptRoot "$ArtifactPrefix-Form.png")`"","`"$(Join-Path $PSScriptRoot "$ArtifactPrefix-Careers.png")`"")
     $test=Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $BuildDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput $log -RedirectStandardError $errors
     $null=$test.Handle
     if(-not $test.WaitForExit(60000)){Stop-Process -Id $test.Id;throw 'UI tests timed out; inspect the error log'}

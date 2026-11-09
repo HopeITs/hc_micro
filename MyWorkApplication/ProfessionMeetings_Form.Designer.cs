@@ -41,6 +41,7 @@
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle20 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle21 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle22 = new System.Windows.Forms.DataGridViewCellStyle();
+            PresentationControls.CheckBoxProperties checkBoxProperties1 = new PresentationControls.CheckBoxProperties();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle23 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle24 = new System.Windows.Forms.DataGridViewCellStyle();
             System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle25 = new System.Windows.Forms.DataGridViewCellStyle();
@@ -77,6 +78,12 @@
             this.countOption2_numericUpDown = new System.Windows.Forms.NumericUpDown();
             this.countOption6_label = new System.Windows.Forms.Label();
             this.countOption3_numericUpDown = new System.Windows.Forms.NumericUpDown();
+            this.question1Academic_label = new System.Windows.Forms.Label();
+            this.question1Academic_numericUpDown = new System.Windows.Forms.NumericUpDown();
+            this.question1Other_flowLayoutPanel = new System.Windows.Forms.FlowLayoutPanel();
+            this.question1Other_numericUpDown = new System.Windows.Forms.NumericUpDown();
+            this.question1Other_label = new System.Windows.Forms.Label();
+            this.question1Other_textBox = new System.Windows.Forms.TextBox();
             this.question7_label = new System.Windows.Forms.Label();
             this.countOptions2_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.countOption8_label = new System.Windows.Forms.Label();
@@ -297,7 +304,6 @@
             this.professionSelector_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.professionSubCategory_comboBox = new System.Windows.Forms.ComboBox();
             this.professionCareer_comboBox = new PresentationControls.CheckBoxComboBox();
-            this.professionCareers_toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.meetingDate_label = new System.Windows.Forms.Label();
             this.place_label = new System.Windows.Forms.Label();
             this.place_textBox = new System.Windows.Forms.TextBox();
@@ -314,6 +320,7 @@
             this.editedBy_textBox = new System.Windows.Forms.TextBox();
             this.dateTimePicker1 = new MyWorkApplication.Classes.BCDateTimePicker();
             this.attendanceCount_numericUpDown = new System.Windows.Forms.NumericUpDown();
+            this.professionCareers_toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.title_label = new System.Windows.Forms.Label();
             this.mainLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.saveButtons_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
@@ -350,6 +357,9 @@
             ((System.ComponentModel.ISupportInitialize)(this.countOption1_numericUpDown)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.countOption2_numericUpDown)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.countOption3_numericUpDown)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.question1Academic_numericUpDown)).BeginInit();
+            this.question1Other_flowLayoutPanel.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.question1Other_numericUpDown)).BeginInit();
             this.countOptions2_tableLayoutPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.countOption4_numericUpDown)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.countOption5_numericUpDown)).BeginInit();
@@ -589,7 +599,7 @@
             this.surveyContent_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.surveyContent_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.surveyContent_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.surveyContent_tableLayoutPanel.Size = new System.Drawing.Size(1106, 4689);
+            this.surveyContent_tableLayoutPanel.Size = new System.Drawing.Size(1106, 4825);
             this.surveyContent_tableLayoutPanel.TabIndex = 0;
             this.surveyContent_tableLayoutPanel.Paint += new System.Windows.Forms.PaintEventHandler(this.surveyContent_tableLayoutPanel_Paint);
             // 
@@ -637,46 +647,50 @@
             // 
             // countOptions1_tableLayoutPanel
             // 
-            this.countOptions1_tableLayoutPanel.ColumnCount = 6;
-            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 24F));
-            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 9F));
-            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 24F));
-            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 9F));
-            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 25.48387F));
-            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 9.032258F));
-            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption4_label, 0, 0);
-            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption1_numericUpDown, 1, 0);
-            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption5_label, 2, 0);
-            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption2_numericUpDown, 3, 0);
-            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption6_label, 4, 0);
-            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption3_numericUpDown, 5, 0);
+            this.countOptions1_tableLayoutPanel.ColumnCount = 3;
+            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 10F));
+            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 26.55172F));
+            this.countOptions1_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 63.44828F));
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption4_label, 1, 0);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption1_numericUpDown, 0, 0);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption5_label, 1, 1);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption2_numericUpDown, 0, 1);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption6_label, 1, 2);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.countOption3_numericUpDown, 0, 2);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.question1Academic_label, 1, 3);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.question1Academic_numericUpDown, 0, 3);
+            this.countOptions1_tableLayoutPanel.Controls.Add(this.question1Other_flowLayoutPanel, 0, 4);
             this.countOptions1_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Left;
-            this.countOptions1_tableLayoutPanel.Location = new System.Drawing.Point(466, 152);
+            this.countOptions1_tableLayoutPanel.Location = new System.Drawing.Point(506, 152);
             this.countOptions1_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.countOptions1_tableLayoutPanel.Name = "countOptions1_tableLayoutPanel";
-            this.countOptions1_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
-            this.countOptions1_tableLayoutPanel.RowCount = 1;
-            this.countOptions1_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 28F));
-            this.countOptions1_tableLayoutPanel.Size = new System.Drawing.Size(620, 28);
+            this.countOptions1_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.countOptions1_tableLayoutPanel.RowCount = 5;
+            this.countOptions1_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.countOptions1_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.countOptions1_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.countOptions1_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 32F));
+            this.countOptions1_tableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 36F));
+            this.countOptions1_tableLayoutPanel.Size = new System.Drawing.Size(580, 164);
             this.countOptions1_tableLayoutPanel.TabIndex = 3;
             // 
             // countOption4_label
             // 
-            this.countOption4_label.Dock = System.Windows.Forms.DockStyle.Left;
+            this.countOption4_label.Dock = System.Windows.Forms.DockStyle.Fill;
             this.countOption4_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.countOption4_label.Location = new System.Drawing.Point(4, 0);
+            this.countOption4_label.Location = new System.Drawing.Point(373, 0);
             this.countOption4_label.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.countOption4_label.Name = "countOption4_label";
-            this.countOption4_label.RightToLeft = System.Windows.Forms.RightToLeft.No;
-            this.countOption4_label.Size = new System.Drawing.Size(140, 28);
+            this.countOption4_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.countOption4_label.Size = new System.Drawing.Size(145, 32);
             this.countOption4_label.TabIndex = 0;
             this.countOption4_label.Text = "دورات مهنية";
-            this.countOption4_label.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.countOption4_label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // countOption1_numericUpDown
             // 
             this.countOption1_numericUpDown.Anchor = System.Windows.Forms.AnchorStyles.Right;
-            this.countOption1_numericUpDown.Location = new System.Drawing.Point(152, 4);
+            this.countOption1_numericUpDown.Location = new System.Drawing.Point(526, 4);
             this.countOption1_numericUpDown.Margin = new System.Windows.Forms.Padding(4);
             this.countOption1_numericUpDown.Maximum = new decimal(new int[] {
             10000,
@@ -686,26 +700,26 @@
             this.countOption1_numericUpDown.Name = "countOption1_numericUpDown";
             this.countOption1_numericUpDown.RightToLeft = System.Windows.Forms.RightToLeft.No;
             this.countOption1_numericUpDown.Size = new System.Drawing.Size(47, 24);
-            this.countOption1_numericUpDown.TabIndex = 2;
+            this.countOption1_numericUpDown.TabIndex = 0;
             this.countOption1_numericUpDown.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
             // 
             // countOption5_label
             // 
-            this.countOption5_label.Dock = System.Windows.Forms.DockStyle.Left;
+            this.countOption5_label.Dock = System.Windows.Forms.DockStyle.Fill;
             this.countOption5_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.countOption5_label.Location = new System.Drawing.Point(207, 0);
+            this.countOption5_label.Location = new System.Drawing.Point(373, 32);
             this.countOption5_label.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.countOption5_label.Name = "countOption5_label";
-            this.countOption5_label.RightToLeft = System.Windows.Forms.RightToLeft.No;
-            this.countOption5_label.Size = new System.Drawing.Size(140, 28);
+            this.countOption5_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.countOption5_label.Size = new System.Drawing.Size(145, 32);
             this.countOption5_label.TabIndex = 2;
             this.countOption5_label.Text = "مهنة عائلية";
-            this.countOption5_label.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.countOption5_label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // countOption2_numericUpDown
             // 
             this.countOption2_numericUpDown.Anchor = System.Windows.Forms.AnchorStyles.Right;
-            this.countOption2_numericUpDown.Location = new System.Drawing.Point(355, 4);
+            this.countOption2_numericUpDown.Location = new System.Drawing.Point(526, 36);
             this.countOption2_numericUpDown.Margin = new System.Windows.Forms.Padding(4);
             this.countOption2_numericUpDown.Maximum = new decimal(new int[] {
             10000,
@@ -720,21 +734,21 @@
             // 
             // countOption6_label
             // 
-            this.countOption6_label.Dock = System.Windows.Forms.DockStyle.Left;
+            this.countOption6_label.Dock = System.Windows.Forms.DockStyle.Fill;
             this.countOption6_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.countOption6_label.Location = new System.Drawing.Point(410, 0);
+            this.countOption6_label.Location = new System.Drawing.Point(373, 64);
             this.countOption6_label.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.countOption6_label.Name = "countOption6_label";
-            this.countOption6_label.RightToLeft = System.Windows.Forms.RightToLeft.No;
-            this.countOption6_label.Size = new System.Drawing.Size(149, 28);
+            this.countOption6_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.countOption6_label.Size = new System.Drawing.Size(145, 32);
             this.countOption6_label.TabIndex = 4;
             this.countOption6_label.Text = "صانع";
-            this.countOption6_label.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.countOption6_label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // 
             // countOption3_numericUpDown
             // 
             this.countOption3_numericUpDown.Anchor = System.Windows.Forms.AnchorStyles.Right;
-            this.countOption3_numericUpDown.Location = new System.Drawing.Point(569, 4);
+            this.countOption3_numericUpDown.Location = new System.Drawing.Point(526, 68);
             this.countOption3_numericUpDown.Margin = new System.Windows.Forms.Padding(4);
             this.countOption3_numericUpDown.Maximum = new decimal(new int[] {
             10000,
@@ -744,14 +758,102 @@
             this.countOption3_numericUpDown.Name = "countOption3_numericUpDown";
             this.countOption3_numericUpDown.RightToLeft = System.Windows.Forms.RightToLeft.No;
             this.countOption3_numericUpDown.Size = new System.Drawing.Size(47, 24);
-            this.countOption3_numericUpDown.TabIndex = 0;
+            this.countOption3_numericUpDown.TabIndex = 2;
             this.countOption3_numericUpDown.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
+            // 
+            // question1Academic_label
+            // 
+            this.question1Academic_label.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.question1Academic_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
+            this.question1Academic_label.Location = new System.Drawing.Point(373, 96);
+            this.question1Academic_label.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.question1Academic_label.Name = "question1Academic_label";
+            this.question1Academic_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.question1Academic_label.Size = new System.Drawing.Size(145, 32);
+            this.question1Academic_label.TabIndex = 5;
+            this.question1Academic_label.Text = "تخصص أكاديمي";
+            this.question1Academic_label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // question1Academic_numericUpDown
+            // 
+            this.question1Academic_numericUpDown.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.question1Academic_numericUpDown.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
+            this.question1Academic_numericUpDown.Location = new System.Drawing.Point(526, 100);
+            this.question1Academic_numericUpDown.Margin = new System.Windows.Forms.Padding(4);
+            this.question1Academic_numericUpDown.Maximum = new decimal(new int[] {
+            10000,
+            0,
+            0,
+            0});
+            this.question1Academic_numericUpDown.Name = "question1Academic_numericUpDown";
+            this.question1Academic_numericUpDown.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.question1Academic_numericUpDown.Size = new System.Drawing.Size(47, 24);
+            this.question1Academic_numericUpDown.TabIndex = 3;
+            this.question1Academic_numericUpDown.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
+            // 
+            // question1Other_flowLayoutPanel
+            // 
+            this.question1Other_flowLayoutPanel.AutoSize = true;
+            this.countOptions1_tableLayoutPanel.SetColumnSpan(this.question1Other_flowLayoutPanel, 3);
+            this.question1Other_flowLayoutPanel.Controls.Add(this.question1Other_numericUpDown);
+            this.question1Other_flowLayoutPanel.Controls.Add(this.question1Other_label);
+            this.question1Other_flowLayoutPanel.Controls.Add(this.question1Other_textBox);
+            this.question1Other_flowLayoutPanel.Dock = System.Windows.Forms.DockStyle.Left;
+            this.question1Other_flowLayoutPanel.Location = new System.Drawing.Point(93, 130);
+            this.question1Other_flowLayoutPanel.Margin = new System.Windows.Forms.Padding(0, 2, 0, 2);
+            this.question1Other_flowLayoutPanel.Name = "question1Other_flowLayoutPanel";
+            this.question1Other_flowLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.question1Other_flowLayoutPanel.Size = new System.Drawing.Size(487, 32);
+            this.question1Other_flowLayoutPanel.TabIndex = 4;
+            // 
+            // question1Other_numericUpDown
+            // 
+            this.question1Other_numericUpDown.Anchor = System.Windows.Forms.AnchorStyles.Right;
+            this.question1Other_numericUpDown.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
+            this.question1Other_numericUpDown.Location = new System.Drawing.Point(432, 4);
+            this.question1Other_numericUpDown.Margin = new System.Windows.Forms.Padding(8, 4, 4, 4);
+            this.question1Other_numericUpDown.Maximum = new decimal(new int[] {
+            10000,
+            0,
+            0,
+            0});
+            this.question1Other_numericUpDown.Name = "question1Other_numericUpDown";
+            this.question1Other_numericUpDown.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.question1Other_numericUpDown.Size = new System.Drawing.Size(47, 24);
+            this.question1Other_numericUpDown.TabIndex = 4;
+            this.question1Other_numericUpDown.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
+            // 
+            // question1Other_label
+            // 
+            this.question1Other_label.AutoSize = true;
+            this.question1Other_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
+            this.question1Other_label.Location = new System.Drawing.Point(376, 3);
+            this.question1Other_label.Margin = new System.Windows.Forms.Padding(4, 3, 4, 0);
+            this.question1Other_label.Name = "question1Other_label";
+            this.question1Other_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.question1Other_label.Size = new System.Drawing.Size(48, 18);
+            this.question1Other_label.TabIndex = 5;
+            this.question1Other_label.Text = "غير ذلك";
+            this.question1Other_label.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // 
+            // question1Other_textBox
+            // 
+            this.question1Other_textBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
+            this.question1Other_textBox.HideSelection = false;
+            this.question1Other_textBox.Location = new System.Drawing.Point(4, 2);
+            this.question1Other_textBox.Margin = new System.Windows.Forms.Padding(8, 2, 4, 2);
+            this.question1Other_textBox.MaxLength = 300;
+            this.question1Other_textBox.Name = "question1Other_textBox";
+            this.question1Other_textBox.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.question1Other_textBox.Size = new System.Drawing.Size(360, 24);
+            this.question1Other_textBox.TabIndex = 5;
+            this.question1Other_textBox.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
             // 
             // question7_label
             // 
             this.question7_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question7_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question7_label.Location = new System.Drawing.Point(0, 202);
+            this.question7_label.Location = new System.Drawing.Point(0, 338);
             this.question7_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question7_label.Name = "question7_label";
             this.question7_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -776,7 +878,7 @@
             this.countOptions2_tableLayoutPanel.Controls.Add(this.countOption10_label, 4, 0);
             this.countOptions2_tableLayoutPanel.Controls.Add(this.countOption6_numericUpDown, 5, 0);
             this.countOptions2_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Left;
-            this.countOptions2_tableLayoutPanel.Location = new System.Drawing.Point(466, 238);
+            this.countOptions2_tableLayoutPanel.Location = new System.Drawing.Point(466, 374);
             this.countOptions2_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.countOptions2_tableLayoutPanel.Name = "countOptions2_tableLayoutPanel";
             this.countOptions2_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
@@ -876,7 +978,7 @@
             // 
             this.question11_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question11_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question11_label.Location = new System.Drawing.Point(0, 288);
+            this.question11_label.Location = new System.Drawing.Point(0, 424);
             this.question11_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question11_label.Name = "question11_label";
             this.question11_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -902,7 +1004,7 @@
             this.countOptions3_tableLayoutPanel.Controls.Add(this.countOption14_label, 4, 0);
             this.countOptions3_tableLayoutPanel.Controls.Add(this.countOption9_numericUpDown, 5, 0);
             this.countOptions3_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Left;
-            this.countOptions3_tableLayoutPanel.Location = new System.Drawing.Point(466, 324);
+            this.countOptions3_tableLayoutPanel.Location = new System.Drawing.Point(466, 460);
             this.countOptions3_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.countOptions3_tableLayoutPanel.Name = "countOptions3_tableLayoutPanel";
             this.countOptions3_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
@@ -1004,7 +1106,7 @@
             this.section15_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section15_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F, System.Drawing.FontStyle.Bold);
             this.section15_label.ForeColor = System.Drawing.Color.White;
-            this.section15_label.Location = new System.Drawing.Point(0, 382);
+            this.section15_label.Location = new System.Drawing.Point(0, 518);
             this.section15_label.Margin = new System.Windows.Forms.Padding(0, 16, 0, 8);
             this.section15_label.Name = "section15_label";
             this.section15_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1017,7 +1119,7 @@
             // 
             this.section16_details_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section16_details_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.section16_details_label.Location = new System.Drawing.Point(0, 428);
+            this.section16_details_label.Location = new System.Drawing.Point(0, 564);
             this.section16_details_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.section16_details_label.Name = "section16_details_label";
             this.section16_details_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1031,7 +1133,7 @@
             // 
             this.question17_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question17_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question17_label.Location = new System.Drawing.Point(0, 468);
+            this.question17_label.Location = new System.Drawing.Point(0, 604);
             this.question17_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question17_label.Name = "question17_label";
             this.question17_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1055,7 +1157,7 @@
             this.targetAudience_check_tableLayoutPanel.Controls.Add(this.targetAudience_checkRow8_flowLayoutPanel, 0, 7);
             this.targetAudience_check_tableLayoutPanel.Controls.Add(this.targetAudience_checkRow9_flowLayoutPanel, 0, 8);
             this.targetAudience_check_tableLayoutPanel.Controls.Add(this.targetAudience_checkRow10_flowLayoutPanel, 0, 9);
-            this.targetAudience_check_tableLayoutPanel.Location = new System.Drawing.Point(353, 504);
+            this.targetAudience_check_tableLayoutPanel.Location = new System.Drawing.Point(353, 640);
             this.targetAudience_check_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.targetAudience_check_tableLayoutPanel.Name = "targetAudience_check_tableLayoutPanel";
             this.targetAudience_check_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
@@ -1325,13 +1427,12 @@
             this.targetAudience_other_textBox.Size = new System.Drawing.Size(355, 24);
             this.targetAudience_other_textBox.TabIndex = 1;
             this.targetAudience_other_textBox.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
-            this.targetAudience_other_textBox.Visible = false;
             // 
             // question18_label
             // 
             this.question18_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question18_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question18_label.Location = new System.Drawing.Point(0, 816);
+            this.question18_label.Location = new System.Drawing.Point(0, 952);
             this.question18_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question18_label.Name = "question18_label";
             this.question18_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1346,7 +1447,7 @@
             this.memo1_richTextBox.DetectUrls = false;
             this.memo1_richTextBox.Dock = System.Windows.Forms.DockStyle.Top;
             this.memo1_richTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.memo1_richTextBox.Location = new System.Drawing.Point(20, 852);
+            this.memo1_richTextBox.Location = new System.Drawing.Point(20, 988);
             this.memo1_richTextBox.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.memo1_richTextBox.Name = "memo1_richTextBox";
             this.memo1_richTextBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1361,7 +1462,7 @@
             // 
             this.question19_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question19_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question19_label.Location = new System.Drawing.Point(0, 964);
+            this.question19_label.Location = new System.Drawing.Point(0, 1100);
             this.question19_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question19_label.Name = "question19_label";
             this.question19_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1391,7 +1492,7 @@
             this.competitionOptions_tableLayoutPanel.Controls.Add(this.numericUpDown2, 0, 1);
             this.competitionOptions_tableLayoutPanel.Controls.Add(this.numericUpDown3, 0, 2);
             this.competitionOptions_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Left;
-            this.competitionOptions_tableLayoutPanel.Location = new System.Drawing.Point(236, 1000);
+            this.competitionOptions_tableLayoutPanel.Location = new System.Drawing.Point(236, 1136);
             this.competitionOptions_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.competitionOptions_tableLayoutPanel.Name = "competitionOptions_tableLayoutPanel";
             this.competitionOptions_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1547,7 +1648,7 @@
             // 
             this.question20_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question20_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question20_label.Location = new System.Drawing.Point(0, 1122);
+            this.question20_label.Location = new System.Drawing.Point(0, 1258);
             this.question20_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question20_label.Name = "question20_label";
             this.question20_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1573,7 +1674,7 @@
             this.countOptions4_tableLayoutPanel.Controls.Add(this.countOption25_label, 0, 4);
             this.countOptions4_tableLayoutPanel.Controls.Add(this.countOption14_numericUpDown, 0, 4);
             this.countOptions4_tableLayoutPanel.Controls.Add(this.countOption15_flowLayoutPanel, 0, 5);
-            this.countOptions4_tableLayoutPanel.Location = new System.Drawing.Point(506, 1158);
+            this.countOptions4_tableLayoutPanel.Location = new System.Drawing.Point(506, 1294);
             this.countOptions4_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.countOptions4_tableLayoutPanel.Name = "countOptions4_tableLayoutPanel";
             this.countOptions4_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1787,7 +1888,7 @@
             // 
             this.question27_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question27_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question27_label.Location = new System.Drawing.Point(0, 1370);
+            this.question27_label.Location = new System.Drawing.Point(0, 1506);
             this.question27_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question27_label.Name = "question27_label";
             this.question27_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1811,7 +1912,7 @@
             this.seasonDelete_dataGridView_column});
             this.season_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.season_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.season_dataGridView.Location = new System.Drawing.Point(20, 1420);
+            this.season_dataGridView.Location = new System.Drawing.Point(20, 1556);
             this.season_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.season_dataGridView.Name = "season_dataGridView";
             this.season_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1863,7 +1964,7 @@
             // 
             this.question28_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question28_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question28_label.Location = new System.Drawing.Point(0, 1581);
+            this.question28_label.Location = new System.Drawing.Point(0, 1717);
             this.question28_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question28_label.Name = "question28_label";
             this.question28_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1887,7 +1988,7 @@
             this.guild_check_tableLayoutPanel.Controls.Add(this.guildReferences_textBox, 2, 1);
             this.guild_check_tableLayoutPanel.Controls.Add(this.guild_checkBox3, 0, 2);
             this.guild_check_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Left;
-            this.guild_check_tableLayoutPanel.Location = new System.Drawing.Point(346, 1617);
+            this.guild_check_tableLayoutPanel.Location = new System.Drawing.Point(346, 1753);
             this.guild_check_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.guild_check_tableLayoutPanel.Name = "guild_check_tableLayoutPanel";
             this.guild_check_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1992,7 +2093,7 @@
             // 
             this.question29_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question29_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question29_label.Location = new System.Drawing.Point(0, 1777);
+            this.question29_label.Location = new System.Drawing.Point(0, 1913);
             this.question29_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question29_label.Name = "question29_label";
             this.question29_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2008,7 +2109,7 @@
             this.memo2_richTextBox.DetectUrls = false;
             this.memo2_richTextBox.Dock = System.Windows.Forms.DockStyle.Top;
             this.memo2_richTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.memo2_richTextBox.Location = new System.Drawing.Point(20, 1813);
+            this.memo2_richTextBox.Location = new System.Drawing.Point(20, 1949);
             this.memo2_richTextBox.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.memo2_richTextBox.Name = "memo2_richTextBox";
             this.memo2_richTextBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2023,7 +2124,7 @@
             // 
             this.question30_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question30_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question30_label.Location = new System.Drawing.Point(0, 1925);
+            this.question30_label.Location = new System.Drawing.Point(0, 2061);
             this.question30_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question30_label.Name = "question30_label";
             this.question30_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2053,7 +2154,7 @@
             this.marketing_check_tableLayoutPanel.Controls.Add(this.marketingOption7_numericUpDown, 0, 6);
             this.marketing_check_tableLayoutPanel.Controls.Add(this.marketingOption7_label, 1, 6);
             this.marketing_check_tableLayoutPanel.Controls.Add(this.marketing_checkRow21_flowLayoutPanel, 0, 7);
-            this.marketing_check_tableLayoutPanel.Location = new System.Drawing.Point(326, 1961);
+            this.marketing_check_tableLayoutPanel.Location = new System.Drawing.Point(326, 2097);
             this.marketing_check_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.marketing_check_tableLayoutPanel.Name = "marketing_check_tableLayoutPanel";
             this.marketing_check_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2328,7 +2429,7 @@
             this.section31_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section31_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F, System.Drawing.FontStyle.Bold);
             this.section31_label.ForeColor = System.Drawing.Color.White;
-            this.section31_label.Location = new System.Drawing.Point(0, 2229);
+            this.section31_label.Location = new System.Drawing.Point(0, 2365);
             this.section31_label.Margin = new System.Windows.Forms.Padding(0, 16, 0, 8);
             this.section31_label.Name = "section31_label";
             this.section31_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2341,7 +2442,7 @@
             // 
             this.section32_details_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section32_details_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.section32_details_label.Location = new System.Drawing.Point(0, 2275);
+            this.section32_details_label.Location = new System.Drawing.Point(0, 2411);
             this.section32_details_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.section32_details_label.Name = "section32_details_label";
             this.section32_details_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2355,7 +2456,7 @@
             // 
             this.question33_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question33_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question33_label.Location = new System.Drawing.Point(0, 2329);
+            this.question33_label.Location = new System.Drawing.Point(0, 2465);
             this.question33_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question33_label.Name = "question33_label";
             this.question33_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2376,7 +2477,7 @@
             this.equipmentDelete_dataGridView_column});
             this.equipment_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.equipment_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.equipment_dataGridView.Location = new System.Drawing.Point(20, 2365);
+            this.equipment_dataGridView.Location = new System.Drawing.Point(20, 2501);
             this.equipment_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.equipment_dataGridView.Name = "equipment_dataGridView";
             this.equipment_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2416,7 +2517,7 @@
             // 
             this.question34_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question34_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question34_label.Location = new System.Drawing.Point(0, 2601);
+            this.question34_label.Location = new System.Drawing.Point(0, 2737);
             this.question34_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question34_label.Name = "question34_label";
             this.question34_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2429,7 +2530,7 @@
             // 
             this.question39_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question39_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question39_label.Location = new System.Drawing.Point(0, 2715);
+            this.question39_label.Location = new System.Drawing.Point(0, 2851);
             this.question39_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question39_label.Name = "question39_label";
             this.question39_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2444,7 +2545,7 @@
             this.memo3_richTextBox.DetectUrls = false;
             this.memo3_richTextBox.Dock = System.Windows.Forms.DockStyle.Top;
             this.memo3_richTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.memo3_richTextBox.Location = new System.Drawing.Point(20, 2751);
+            this.memo3_richTextBox.Location = new System.Drawing.Point(20, 2887);
             this.memo3_richTextBox.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.memo3_richTextBox.Name = "memo3_richTextBox";
             this.memo3_richTextBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2459,7 +2560,7 @@
             // 
             this.question40_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question40_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question40_label.Location = new System.Drawing.Point(0, 2863);
+            this.question40_label.Location = new System.Drawing.Point(0, 2999);
             this.question40_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question40_label.Name = "question40_label";
             this.question40_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2475,7 +2576,7 @@
             this.memo4_richTextBox.DetectUrls = false;
             this.memo4_richTextBox.Dock = System.Windows.Forms.DockStyle.Top;
             this.memo4_richTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.memo4_richTextBox.Location = new System.Drawing.Point(20, 2899);
+            this.memo4_richTextBox.Location = new System.Drawing.Point(20, 3035);
             this.memo4_richTextBox.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.memo4_richTextBox.Name = "memo4_richTextBox";
             this.memo4_richTextBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2492,7 +2593,7 @@
             this.section41_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section41_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F, System.Drawing.FontStyle.Bold);
             this.section41_label.ForeColor = System.Drawing.Color.White;
-            this.section41_label.Location = new System.Drawing.Point(0, 3019);
+            this.section41_label.Location = new System.Drawing.Point(0, 3155);
             this.section41_label.Margin = new System.Windows.Forms.Padding(0, 16, 0, 8);
             this.section41_label.Name = "section41_label";
             this.section41_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2505,7 +2606,7 @@
             // 
             this.section42_details_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section42_details_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.section42_details_label.Location = new System.Drawing.Point(0, 3065);
+            this.section42_details_label.Location = new System.Drawing.Point(0, 3201);
             this.section42_details_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.section42_details_label.Name = "section42_details_label";
             this.section42_details_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2518,7 +2619,7 @@
             // 
             this.question43_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question43_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question43_label.Location = new System.Drawing.Point(0, 3119);
+            this.question43_label.Location = new System.Drawing.Point(0, 3255);
             this.question43_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question43_label.Name = "question43_label";
             this.question43_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2540,7 +2641,7 @@
             this.challengesDelete_dataGridView_column});
             this.challenges_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.challenges_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.challenges_dataGridView.Location = new System.Drawing.Point(20, 3155);
+            this.challenges_dataGridView.Location = new System.Drawing.Point(20, 3291);
             this.challenges_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.challenges_dataGridView.Name = "challenges_dataGridView";
             this.challenges_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2589,7 +2690,7 @@
             this.section44_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section44_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F, System.Drawing.FontStyle.Bold);
             this.section44_label.ForeColor = System.Drawing.Color.White;
-            this.section44_label.Location = new System.Drawing.Point(0, 3459);
+            this.section44_label.Location = new System.Drawing.Point(0, 3595);
             this.section44_label.Margin = new System.Windows.Forms.Padding(0, 16, 0, 8);
             this.section44_label.Name = "section44_label";
             this.section44_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2602,7 +2703,7 @@
             // 
             this.section45_details_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.section45_details_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 11.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.section45_details_label.Location = new System.Drawing.Point(0, 3505);
+            this.section45_details_label.Location = new System.Drawing.Point(0, 3641);
             this.section45_details_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.section45_details_label.Name = "section45_details_label";
             this.section45_details_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2616,7 +2717,7 @@
             // 
             this.question46_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question46_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question46_label.Location = new System.Drawing.Point(0, 3559);
+            this.question46_label.Location = new System.Drawing.Point(0, 3695);
             this.question46_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question46_label.Name = "question46_label";
             this.question46_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2640,7 +2741,7 @@
             this.countOptions6_tableLayoutPanel.Controls.Add(this.countOption22_numericUpDown, 3, 1);
             this.countOptions6_tableLayoutPanel.Controls.Add(this.countOption50_label, 0, 1);
             this.countOptions6_tableLayoutPanel.Controls.Add(this.countOption23_numericUpDown, 1, 1);
-            this.countOptions6_tableLayoutPanel.Location = new System.Drawing.Point(506, 3595);
+            this.countOptions6_tableLayoutPanel.Location = new System.Drawing.Point(506, 3731);
             this.countOptions6_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.countOptions6_tableLayoutPanel.Name = "countOptions6_tableLayoutPanel";
             this.countOptions6_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
@@ -2770,7 +2871,7 @@
             // 
             this.question51_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question51_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question51_label.Location = new System.Drawing.Point(0, 3673);
+            this.question51_label.Location = new System.Drawing.Point(0, 3809);
             this.question51_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question51_label.Name = "question51_label";
             this.question51_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2786,7 +2887,7 @@
             this.memo6_richTextBox.DetectUrls = false;
             this.memo6_richTextBox.Dock = System.Windows.Forms.DockStyle.Top;
             this.memo6_richTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.memo6_richTextBox.Location = new System.Drawing.Point(20, 3723);
+            this.memo6_richTextBox.Location = new System.Drawing.Point(20, 3859);
             this.memo6_richTextBox.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.memo6_richTextBox.Name = "memo6_richTextBox";
             this.memo6_richTextBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2801,7 +2902,7 @@
             // 
             this.question52_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question52_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question52_label.Location = new System.Drawing.Point(0, 3835);
+            this.question52_label.Location = new System.Drawing.Point(0, 3971);
             this.question52_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question52_label.Name = "question52_label";
             this.question52_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2823,7 +2924,7 @@
             this.participant1Delete_dataGridView_column});
             this.participant1_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.participant1_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.participant1_dataGridView.Location = new System.Drawing.Point(20, 3871);
+            this.participant1_dataGridView.Location = new System.Drawing.Point(20, 4007);
             this.participant1_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.participant1_dataGridView.Name = "participant1_dataGridView";
             this.participant1_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2873,7 +2974,7 @@
             // 
             this.question53_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question53_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question53_label.Location = new System.Drawing.Point(0, 4047);
+            this.question53_label.Location = new System.Drawing.Point(0, 4183);
             this.question53_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question53_label.Name = "question53_label";
             this.question53_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2895,7 +2996,7 @@
             this.participant2Delete_dataGridView_column});
             this.participant2_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.participant2_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.participant2_dataGridView.Location = new System.Drawing.Point(20, 4083);
+            this.participant2_dataGridView.Location = new System.Drawing.Point(20, 4219);
             this.participant2_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.participant2_dataGridView.Name = "participant2_dataGridView";
             this.participant2_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2944,7 +3045,7 @@
             // 
             this.question54_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question54_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question54_label.Location = new System.Drawing.Point(0, 4259);
+            this.question54_label.Location = new System.Drawing.Point(0, 4395);
             this.question54_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question54_label.Name = "question54_label";
             this.question54_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -2967,7 +3068,7 @@
             this.participant3Delete_dataGridView_column});
             this.participant3_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.participant3_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.participant3_dataGridView.Location = new System.Drawing.Point(20, 4309);
+            this.participant3_dataGridView.Location = new System.Drawing.Point(20, 4445);
             this.participant3_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.participant3_dataGridView.Name = "participant3_dataGridView";
             this.participant3_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -3016,7 +3117,7 @@
             // 
             this.question55_label.Dock = System.Windows.Forms.DockStyle.Top;
             this.question55_label.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold);
-            this.question55_label.Location = new System.Drawing.Point(0, 4485);
+            this.question55_label.Location = new System.Drawing.Point(0, 4621);
             this.question55_label.Margin = new System.Windows.Forms.Padding(0, 8, 0, 4);
             this.question55_label.Name = "question55_label";
             this.question55_label.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -3039,7 +3140,7 @@
             this.participant4Delete_dataGridView_column});
             this.participant4_dataGridView.Dock = System.Windows.Forms.DockStyle.Top;
             this.participant4_dataGridView.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
-            this.participant4_dataGridView.Location = new System.Drawing.Point(20, 4521);
+            this.participant4_dataGridView.Location = new System.Drawing.Point(20, 4657);
             this.participant4_dataGridView.Margin = new System.Windows.Forms.Padding(20, 4, 20, 18);
             this.participant4_dataGridView.Name = "participant4_dataGridView";
             this.participant4_dataGridView.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -3100,7 +3201,7 @@
             this.countOptions5_tableLayoutPanel.Controls.Add(this.countOption19_numericUpDown, 3, 1);
             this.countOptions5_tableLayoutPanel.Controls.Add(this.countOption17_numericUpDown, 3, 0);
             this.countOptions5_tableLayoutPanel.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-            this.countOptions5_tableLayoutPanel.Location = new System.Drawing.Point(506, 2637);
+            this.countOptions5_tableLayoutPanel.Location = new System.Drawing.Point(506, 2773);
             this.countOptions5_tableLayoutPanel.Margin = new System.Windows.Forms.Padding(20, 4, 20, 14);
             this.countOptions5_tableLayoutPanel.Name = "countOptions5_tableLayoutPanel";
             this.countOptions5_tableLayoutPanel.RightToLeft = System.Windows.Forms.RightToLeft.No;
@@ -3836,9 +3937,12 @@
             // professionCareer_comboBox
             // 
             this.professionCareer_comboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.professionCareer_comboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.professionCareer_comboBox.BackColor = System.Drawing.Color.White;
+            checkBoxProperties1.ForeColor = System.Drawing.SystemColors.ControlText;
+            this.professionCareer_comboBox.CheckBoxProperties = checkBoxProperties1;
+            this.professionCareer_comboBox.DisplayMemberSingleItem = "";
             this.professionCareer_comboBox.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
+            this.professionCareer_comboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.professionCareer_comboBox.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.professionCareer_comboBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
             this.professionCareer_comboBox.FormattingEnabled = true;
@@ -3847,8 +3951,8 @@
             this.professionCareer_comboBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             this.professionCareer_comboBox.Size = new System.Drawing.Size(104, 25);
             this.professionCareer_comboBox.TabIndex = 1;
-            this.professionCareer_comboBox.DrawItem += new System.Windows.Forms.DrawItemEventHandler(this.professionCareer_comboBox_DrawItem);
             this.professionCareer_comboBox.CheckBoxCheckedChanged += new System.EventHandler(this.professionCareer_comboBox_SelectedIndexChanged);
+            this.professionCareer_comboBox.DrawItem += new System.Windows.Forms.DrawItemEventHandler(this.professionCareer_comboBox_DrawItem);
             // 
             // meetingDate_label
             // 
@@ -3977,7 +4081,7 @@
             this.paperRegistrar_comboBox.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
             this.paperRegistrar_comboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.paperRegistrar_comboBox.FormattingEnabled = true;
-            this.paperRegistrar_comboBox.Location = new System.Drawing.Point(794, 80);
+            this.paperRegistrar_comboBox.Location = new System.Drawing.Point(794, 81);
             this.paperRegistrar_comboBox.Name = "paperRegistrar_comboBox";
             this.paperRegistrar_comboBox.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             this.paperRegistrar_comboBox.Size = new System.Drawing.Size(214, 25);
@@ -4131,7 +4235,7 @@
             this.Save_button.FlatAppearance.MouseOverBackColor = System.Drawing.Color.Transparent;
             this.Save_button.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.Save_button.ForeColor = System.Drawing.Color.Black;
-            this.Save_button.Location = new System.Drawing.Point(546, 4);
+            this.Save_button.Location = new System.Drawing.Point(598, 4);
             this.Save_button.Name = "Save_button";
             this.Save_button.Size = new System.Drawing.Size(95, 42);
             this.Save_button.TabIndex = 0;
@@ -4151,7 +4255,7 @@
             this.DeleteMeeting_button.FlatAppearance.MouseOverBackColor = System.Drawing.Color.Transparent;
             this.DeleteMeeting_button.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.DeleteMeeting_button.ForeColor = System.Drawing.Color.Black;
-            this.DeleteMeeting_button.Location = new System.Drawing.Point(651, 4);
+            this.DeleteMeeting_button.Location = new System.Drawing.Point(493, 4);
             this.DeleteMeeting_button.Name = "DeleteMeeting_button";
             this.DeleteMeeting_button.Size = new System.Drawing.Size(95, 42);
             this.DeleteMeeting_button.TabIndex = 1;
@@ -4364,9 +4468,14 @@
             this.survey_scrollPanel.PerformLayout();
             this.surveyContent_tableLayoutPanel.ResumeLayout(false);
             this.countOptions1_tableLayoutPanel.ResumeLayout(false);
+            this.countOptions1_tableLayoutPanel.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.countOption1_numericUpDown)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.countOption2_numericUpDown)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.countOption3_numericUpDown)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.question1Academic_numericUpDown)).EndInit();
+            this.question1Other_flowLayoutPanel.ResumeLayout(false);
+            this.question1Other_flowLayoutPanel.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.question1Other_numericUpDown)).EndInit();
             this.countOptions2_tableLayoutPanel.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)(this.countOption4_numericUpDown)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.countOption5_numericUpDown)).EndInit();
@@ -4490,6 +4599,12 @@
         private System.Windows.Forms.NumericUpDown countOption2_numericUpDown;
         private System.Windows.Forms.Label countOption6_label;
         private System.Windows.Forms.NumericUpDown countOption3_numericUpDown;
+        private System.Windows.Forms.Label question1Academic_label;
+        private System.Windows.Forms.NumericUpDown question1Academic_numericUpDown;
+        private System.Windows.Forms.Label question1Other_label;
+        private System.Windows.Forms.NumericUpDown question1Other_numericUpDown;
+        private System.Windows.Forms.TextBox question1Other_textBox;
+        private System.Windows.Forms.FlowLayoutPanel question1Other_flowLayoutPanel;
         private System.Windows.Forms.Label question7_label;
         private System.Windows.Forms.TableLayoutPanel countOptions2_tableLayoutPanel;
         private System.Windows.Forms.Label countOption8_label;

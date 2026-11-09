@@ -1669,7 +1669,7 @@ namespace MyWorkApplication
             if (textBox == null)
                 return;
 
-            textBox.Visible = checkBox.Checked;
+            textBox.Visible = checkBox == targetAudience_other_checkBox || checkBox.Checked;
             if (checkBox.Checked)
                 textBox.Focus();
         }
@@ -2046,6 +2046,9 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
         private void ClearProfessionMeetingInputs()
         {
             countOption1_numericUpDown.Value = countOption2_numericUpDown.Value = countOption3_numericUpDown.Value = 0;
+            question1Academic_numericUpDown.Value = question1Other_numericUpDown.Value = 0;
+            question1Other_textBox.Clear();
+            question1Other_textBox.Visible = true;
             countOption4_numericUpDown.Value = countOption5_numericUpDown.Value = countOption6_numericUpDown.Value = 0;
             countOption7_numericUpDown.Value = countOption8_numericUpDown.Value = countOption9_numericUpDown.Value = 0;
             countOption10_numericUpDown.Value = countOption11_numericUpDown.Value = countOption12_numericUpDown.Value = 0;
@@ -2143,7 +2146,7 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
         private void LoadOptionAnswers(DataTable table)
         {
-            LoadOptionNumbers(table, "1", new NumericUpDown[] { countOption1_numericUpDown, countOption2_numericUpDown, countOption3_numericUpDown });
+            LoadOptionNumbers(table, "1", new NumericUpDown[] { countOption1_numericUpDown, countOption2_numericUpDown, countOption3_numericUpDown, question1Academic_numericUpDown, question1Other_numericUpDown }, 5, question1Other_textBox);
             LoadOptionNumbers(table, "2", new NumericUpDown[] { countOption4_numericUpDown, countOption5_numericUpDown, countOption6_numericUpDown });
             LoadOptionNumbers(table, "3", new NumericUpDown[] { countOption7_numericUpDown, countOption8_numericUpDown, countOption9_numericUpDown });
             LoadCheckOptions(table, "4",
@@ -2506,8 +2509,14 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
                 return false;
             }
 
-            if (!ValidateQuestionTotal("1", new NumericUpDown[] { countOption1_numericUpDown, countOption2_numericUpDown, countOption3_numericUpDown }))
+            if (!ValidateQuestionTotal("1", new NumericUpDown[] { countOption1_numericUpDown, countOption2_numericUpDown, countOption3_numericUpDown, question1Academic_numericUpDown, question1Other_numericUpDown }))
                 return false;
+
+            if (question1Other_numericUpDown.Value > 0 && string.IsNullOrWhiteSpace(question1Other_textBox.Text))
+            {
+                MessageBox.Show("الرجاء تحديد خيار غير ذلك في السؤال 1");
+                return false;
+            }
 
             if (!ValidateQuestionTotal("2", new NumericUpDown[] { countOption4_numericUpDown, countOption5_numericUpDown, countOption6_numericUpDown }))
                 return false;
@@ -2597,9 +2606,6 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
                 return false;
 
             if (!ValidateRequiredRichTextAnswer("18", memo6_richTextBox))
-                return false;
-
-            if (!ValidateAttendeeRowsTotal())
                 return false;
 
             if (!ValidateMeetingMinuteAnswers())
@@ -2802,7 +2808,6 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
         private bool ValidateQuestionGridTotal(string questionNumber, DataGridView grid, int countColumnIndex)
         {
-            int total = 0;
             foreach (DataGridViewRow row in grid.Rows)
             {
                 if (row.IsNewRow)
@@ -2813,50 +2818,12 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
                     continue;
 
                 int countValue;
-                if (!int.TryParse(value, out countValue))
+                if (!int.TryParse(value, out countValue) || countValue < 0)
                 {
-                    MessageBox.Show("الرجاء إدخال أرقام صحيحة في السؤال " + questionNumber);
+                    MessageBox.Show("الرجاء إدخال أعداد صحيحة غير سالبة في السؤال " + questionNumber);
                     return false;
                 }
 
-                total += countValue;
-            }
-
-            int attendanceCount = Convert.ToInt32(attendanceCount_numericUpDown.Value);
-            if (total != attendanceCount)
-            {
-                MessageBox.Show("مجموع الأعداد في السؤال " + questionNumber + " يجب أن يساوي عدد الحضور");
-                return false;
-            }
-
-            return true;
-        }
-
-        private bool ValidateAttendeeRowsTotal()
-        {
-            int total = 0;
-            foreach (DataGridViewRow row in attendees_dataGridView.Rows)
-            {
-                if (row.IsNewRow)
-                    continue;
-
-                int? projectId = GetNullableIntFromCell(row, 0);
-                string attendeeName = GetCellText(row, 1);
-                string speciality = GetCellText(row, 2);
-
-                if (!projectId.HasValue &&
-                    string.IsNullOrWhiteSpace(attendeeName) &&
-                    string.IsNullOrWhiteSpace(speciality))
-                    continue;
-
-                total++;
-            }
-
-            int attendanceCount = Convert.ToInt32(attendanceCount_numericUpDown.Value);
-            if (total != attendanceCount)
-            {
-                MessageBox.Show("عدد الأسماء في جدول أسماء الحضور يجب أن يساوي عدد الحضور");
-                return false;
             }
 
             return true;
@@ -2864,14 +2831,10 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
         private bool ValidateQuestionTotal(string questionNumber, NumericUpDown[] controls)
         {
-            int total = 0;
-            foreach (NumericUpDown control in controls)
-                total += Convert.ToInt32(control.Value);
-
-            int attendanceCount = Convert.ToInt32(attendanceCount_numericUpDown.Value);
-            if (total != attendanceCount)
+            if (controls.Any(control => control.Value < 0 || control.Value > int.MaxValue ||
+                decimal.Truncate(control.Value) != control.Value))
             {
-                MessageBox.Show("مجموع الأعداد في السؤال " + questionNumber + " يجب أن يساوي عدد الحضور");
+                MessageBox.Show("الرجاء إدخال أعداد صحيحة غير سالبة في السؤال " + questionNumber);
                 return false;
             }
 
@@ -3021,7 +2984,7 @@ WHERE ID = @MeetingId;";
 
         private void SaveSurveyAnswers(MySqlTransaction transaction, int meetingId)
         {
-            SaveOptionNumberAnswers(transaction, meetingId, "1", new NumericUpDown[] { countOption1_numericUpDown, countOption2_numericUpDown, countOption3_numericUpDown });
+            SaveOptionNumberAnswers(transaction, meetingId, "1", new NumericUpDown[] { countOption1_numericUpDown, countOption2_numericUpDown, countOption3_numericUpDown, question1Academic_numericUpDown, question1Other_numericUpDown }, 5, question1Other_textBox);
             SaveOptionNumberAnswers(transaction, meetingId, "2", new NumericUpDown[] { countOption4_numericUpDown, countOption5_numericUpDown, countOption6_numericUpDown });
             SaveOptionNumberAnswers(transaction, meetingId, "3", new NumericUpDown[] { countOption7_numericUpDown, countOption8_numericUpDown, countOption9_numericUpDown });
 

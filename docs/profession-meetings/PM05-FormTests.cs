@@ -134,6 +134,10 @@ internal static class PM05FormTests
                 Call(form, "ApplyTheme");
                 form.Show(); Application.DoEvents();
                 Call(form, "ResetInitialScrollPosition"); Application.DoEvents();
+                var additionalTests = typeof(PM05FormTests).Assembly.GetType("PM06SurveyTests");
+                if (additionalTests != null)
+                    additionalTests.GetMethod("Run").Invoke(null, new object[] { form, connection, System.IO.Path.GetDirectoryName(args[1]) });
+                Call(form, "ResetInitialScrollPosition"); Application.DoEvents();
                 using (var bitmap = new Bitmap(form.Width, form.Height))
                 { form.DrawToBitmap(bitmap, form.ClientRectangle); bitmap.Save(args[1]); }
                 Choices(form).ShowDropDown(); Application.DoEvents();
@@ -150,7 +154,7 @@ internal static class PM05FormTests
                 Choices(form).ShowDropDown(); Application.DoEvents();
                 Assert("Popup follows dark theme colors", Choices(form).DropDownControl.BackColor == Choices(form).BackColor && Choices(form).CheckBoxItems.All(item => item.ForeColor == Choices(form).ForeColor));
                 using (var bitmap = new Bitmap(Choices(form).DropDownControl.Width, Choices(form).DropDownControl.Height))
-                { Choices(form).DropDownControl.DrawToBitmap(bitmap, Choices(form).DropDownControl.ClientRectangle); bitmap.Save(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[1]), "PM-05-Careers-Dark.png")); }
+                { Choices(form).DropDownControl.DrawToBitmap(bitmap, Choices(form).DropDownControl.ClientRectangle); bitmap.Save(args[1].Replace("-Form.png", "-Careers-Dark.png")); }
                 Choices(form).HideDropDown();
                 theme.SetValue(settings, previousTheme, null);
                 Set(form, "professionMeeting_IsDirty", false);

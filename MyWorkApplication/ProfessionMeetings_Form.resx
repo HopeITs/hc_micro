@@ -123,4 +123,7 @@
   <data name="section42_details_label.Text" xml:space="preserve">
     <value>يسلط هذا المحور الضوء على أبرز الصعوبات التي تواجه عملك يوميا، ويفسح المجال لمشاركتنا حلولك المقترحة بناء على خبرتك العملية. يرجى تحديد المشاكل التي تواجه المستفيد واقتراح الحلول المناسبة لها من واقع خبرته وعمله.</value>
   </data>
+  <metadata name="professionCareers_toolTip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+    <value>17, 17</value>
+  </metadata>
 </root>
