@@ -159,6 +159,31 @@ public static class PM06SurveyTests
         Validate(form,"Required final attendance remains enforced","ValidateBeforeSave",false);
         attendance.Value=8;
         Validate(form,"Complete fixture remains valid after negative tests","ValidateBeforeSave",true);
+        var suggestions=(AutoCompleteStringCollection)Call(form,"GetSpecializationSuggestions");
+        Assert("Specialization suggestions include project, equipment, attendance and participant history",
+            new[]{"Fixture","تخصص المعدات","تخصص الحضور","Synthetic speciality"}.All(value=>suggestions.Cast<string>().Contains(value,StringComparer.OrdinalIgnoreCase)));
+        Assert("Specialization suggestions trim and deduplicate existing values",
+            suggestions.Cast<string>().Count(value=>string.Equals(value,"Fixture",StringComparison.OrdinalIgnoreCase))==1 && suggestions.Cast<string>().All(value=>value==value.Trim()));
+        const string newSpecialization="اختصاص جديد";
+        equipment.CurrentCell=equipment.Rows[0].Cells[0];
+        using(var editor=new DataGridViewTextBoxEditingControl{EditingControlDataGridView=equipment,Text=newSpecialization})
+        {
+            var editorEvent=new DataGridViewEditingControlShowingEventArgs(editor,new DataGridViewCellStyle());
+            Call(form,"dataGridView_EditingControlShowing",equipment,editorEvent);
+            Assert("Specialization editor suggests without replacing new Arabic text",
+                editor.AutoCompleteMode==AutoCompleteMode.Suggest && editor.AutoCompleteSource==AutoCompleteSource.CustomSource && editor.RightToLeft==RightToLeft.Yes && editor.Text==newSpecialization);
+            equipment.CurrentCell=equipment.Rows[0].Cells[1];
+            Call(form,"dataGridView_EditingControlShowing",equipment,editorEvent);
+            Assert("Reused editor clears autocomplete in other columns",editor.AutoCompleteMode==AutoCompleteMode.None && editor.AutoCompleteSource==AutoCompleteSource.None);
+            foreach(string field in new[]{"attendees_dataGridView","participant1_dataGridView","participant2_dataGridView","participant3_dataGridView","participant4_dataGridView"})
+            {
+                var grid=(DataGridView)Field(form,field);
+                grid.CurrentCell=grid.Rows[0].Cells[2];
+                Call(form,"dataGridView_EditingControlShowing",grid,editorEvent);
+                Assert("Specialization suggestions enabled for "+field,editor.AutoCompleteMode==AutoCompleteMode.Suggest);
+            }
+        }
+        equipment.Rows[0].Cells[0].Value="  "+newSpecialization+"  ";
         int meetingId;
         using(var draft=(Form)Activator.CreateInstance(form.GetType()))
         {
@@ -193,6 +218,9 @@ public static class PM06SurveyTests
         Assert("Academic and Other counts persist by stable sort identities",Scalar(connection,
             "SELECT GROUP_CONCAT(CONCAT(o.Sort_Order,':',a.Rank_Value) ORDER BY o.Sort_Order) FROM profession_meeting_option_answer a JOIN profession_option o ON o.ID=a.Option_ID WHERE a.Meeting_ID="+meetingId+" AND o.Question_ID=1 AND o.Sort_Order IN(4,5)")=="4:2,5:2");
         Assert("Arabic Other details persist",Scalar(connection,"SELECT Other_Text FROM profession_meeting_option_answer a JOIN profession_option o ON o.ID=a.Option_ID WHERE a.Meeting_ID="+meetingId+" AND o.Question_ID=1 AND o.Sort_Order=5")=="تعلم ذاتي");
+        Assert("New specialization saves trimmed and appears in refreshed suggestions",
+            Scalar(connection,"SELECT Specialization FROM profession_meeting_equipment WHERE Meeting_ID="+meetingId)==newSpecialization &&
+            ((AutoCompleteStringCollection)Call(form,"GetSpecializationSuggestions")).Contains(newSpecialization));
         var loaded=(DataSet)Call(form,"SelectProfessionMeeting",meetingId);
         Call(form,"ClearProfessionMeetingInputs");Call(form,"LoadOptionAnswers",loaded.Tables[2]);
         Assert("New answers reload including visible Other details",academic.Value==2 && other.Value==2 && detail.Text=="تعلم ذاتي" && detail.Visible);

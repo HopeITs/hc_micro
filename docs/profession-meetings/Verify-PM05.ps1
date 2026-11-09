@@ -30,7 +30,7 @@ UPDATE career SET Name=IF(ID=1,'Career One','Career Two'),Name_en=IF(ID=1,'Caree
 ALTER TABLE microproject ADD MP_Name VARCHAR(150),ADD MP_Speciality VARCHAR(150),ADD Career_ID INT;
 UPDATE microproject SET MP_Name='Project One',MP_Speciality='Fixture',Career_ID=1 WHERE MP_ID=1;
 INSERT INTO microproject VALUES(2,'Project Two','Fixture',2);
-INSERT INTO microproject VALUES(3,'Historical funding only','Fixture',1),(4,'No current state','Fixture',2);
+INSERT INTO microproject VALUES(3,'Historical funding only','  Fixture  ',1),(4,'No current state','fixture',2);
 CREATE TABLE state(ID INT PRIMARY KEY, Name_ar VARCHAR(100));
 INSERT INTO state VALUES(1,'ممول'),(2,'منتهي'),(3,'تسجيل أولي');
 CREATE TABLE microproject_state(MicroProject_ID INT,State_ID INT,Current_State TINYINT);
@@ -38,6 +38,8 @@ INSERT INTO microproject_state VALUES(1,1,1),(2,2,1),(2,2,1),(3,1,0),(3,3,1),(4,
 ALTER TABLE person ADD P_FirstName VARCHAR(100) DEFAULT 'Synthetic',ADD P_LastName VARCHAR(100) DEFAULT 'Person',ADD P_FatherName VARCHAR(100) DEFAULT 'Fixture';
 CREATE TABLE person_microproject(Person_ID INT,MicroProject_ID INT);
 INSERT INTO person_microproject VALUES(1,1),(1,1),(1,2),(1,3),(1,4);
+INSERT INTO profession_meeting_equipment(Meeting_ID,Specialization,Equipment,Sort_Order) VALUES(1,'تخصص المعدات','Fixture equipment',1);
+INSERT INTO profession_meeting_attendee(Meeting_ID,Speciality,Sort_Order) VALUES(1,'تخصص الحضور',1);
 "@
     $sql | & "$bin\mysql.exe" --no-defaults --protocol=TCP --host=127.0.0.1 --port=33364 --user=root --default-character-set=utf8mb4
     if($LASTEXITCODE -ne 0){throw 'UI fixture preparation failed'}

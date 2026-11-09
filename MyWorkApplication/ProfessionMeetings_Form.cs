@@ -32,6 +32,7 @@ namespace MyWorkApplication
         private readonly Dictionary<string, int> userIdsByName = new Dictionary<string, int>();
         private readonly Dictionary<int, DataTable> projectBeneficiaries = new Dictionary<int, DataTable>();
         private readonly HashSet<int> selectedCareerIds = new HashSet<int>();
+        private AutoCompleteStringCollection specializationSuggestions;
 
         private sealed class MeetingCareerChoice
         {
@@ -1612,6 +1613,65 @@ namespace MyWorkApplication
         private void dataGridView_EditingControlShowing(object sender, DataGridViewEditingControlShowingEventArgs e)
         {
             ApplyRtlToGridEditingControl(e.Control);
+            var editor = e.Control as DataGridViewTextBoxEditingControl;
+            var grid = sender as DataGridView;
+            if (editor == null || grid == null || grid.CurrentCell == null)
+                return;
+
+            // The grid reuses this editor for unrelated text columns.
+            editor.AutoCompleteMode = AutoCompleteMode.None;
+            editor.AutoCompleteSource = AutoCompleteSource.None;
+            editor.AutoCompleteCustomSource = null;
+            int column = grid.CurrentCell.ColumnIndex;
+            bool isSpecialization = (grid == equipment_dataGridView && column == 0) ||
+                (column == 2 && (grid == attendees_dataGridView || grid == participant1_dataGridView ||
+                 grid == participant2_dataGridView || grid == participant3_dataGridView || grid == participant4_dataGridView));
+            if (!isSpecialization)
+                return;
+
+            var suggestions = GetSpecializationSuggestions();
+            if (suggestions == null || suggestions.Count == 0)
+                return;
+            editor.AutoCompleteCustomSource = suggestions;
+            editor.AutoCompleteSource = AutoCompleteSource.CustomSource;
+            editor.AutoCompleteMode = AutoCompleteMode.Suggest;
+        }
+
+        private AutoCompleteStringCollection GetSpecializationSuggestions()
+        {
+            if (specializationSuggestions != null)
+                return specializationSuggestions;
+
+            const string query = @"
+SELECT TRIM(CONVERT(MP_Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM microproject
+UNION SELECT TRIM(CONVERT(Specialization USING utf8mb4)) COLLATE utf8mb4_bin FROM profession_meeting_equipment
+UNION SELECT TRIM(CONVERT(Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM profession_meeting_attendee
+UNION SELECT TRIM(CONVERT(Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM profession_meeting_participant";
+            var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (var connection = new MySqlConnection(Program.ConnectionString))
+                using (var command = new MySqlCommand(query, connection))
+                {
+                    connection.Open();
+                    using (var reader = command.ExecuteReader())
+                        while (reader.Read())
+                        {
+                            string value = reader.IsDBNull(0) ? string.Empty : reader.GetString(0).Trim();
+                            if (value.Length > 0)
+                                values.Add(value);
+                        }
+                }
+            }
+            catch (MySqlException)
+            {
+                // Suggestions are optional; the cell remains editable if the query fails.
+                return null;
+            }
+
+            specializationSuggestions = new AutoCompleteStringCollection();
+            specializationSuggestions.AddRange(values.OrderBy(value => value, StringComparer.CurrentCultureIgnoreCase).ToArray());
+            return specializationSuggestions;
         }
 
         private void dataGridView_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -1880,6 +1940,7 @@ namespace MyWorkApplication
                 }
 
                 Program.MyConn.Close();
+                specializationSuggestions = null;
                 isDraftRecord = draft;
                 if (!draft)
                     dateTimePicker1.Checked = true;
