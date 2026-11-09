@@ -697,6 +697,11 @@ namespace MyWorkApplication
             return string.Join(",", parameters);
         }
 
+        private const string EligibleProjectState = @"EXISTS (
+            SELECT 1 FROM microproject_state ms JOIN state s ON s.ID=ms.State_ID
+            WHERE ms.MicroProject_ID=MP.MP_ID AND ms.Current_State=1
+              AND s.Name_ar IN ('ممول','منتهي'))";
+
         private DataTable GetProjectsByProfession()
         {
             if (selectedCareerIds.Count == 0)
@@ -711,7 +716,7 @@ namespace MyWorkApplication
                                IFNULL(MP.MP_Name, '') AS ProjectName,
                                IFNULL(MP.MP_Speciality, '') AS ProjectSpeciality
                         FROM microproject MP
-                        WHERE MP.Career_ID IN (" + careerParameters + @")
+                        WHERE MP.Career_ID IN (" + careerParameters + ") AND " + EligibleProjectState + @"
                         ORDER BY MP.MP_ID DESC";
 
                 command.CommandText = query;
@@ -755,7 +760,7 @@ namespace MyWorkApplication
                         FROM person_microproject
                         LEFT JOIN person ON person.P_ID = person_microproject.Person_ID
                         LEFT JOIN microproject MP ON MP.MP_ID = person_microproject.MicroProject_ID
-                        WHERE MP.Career_ID IN (" + careerParameters + @")
+                        WHERE MP.Career_ID IN (" + careerParameters + ") AND " + EligibleProjectState + @"
                         ORDER BY Name ASC";
 
                 command.CommandText = query;
@@ -773,7 +778,7 @@ namespace MyWorkApplication
                         continue;
 
                     if (!projectBeneficiaries.ContainsKey(projectId))
-                        projectBeneficiaries[projectId] = CreateBeneficiaryLookupTable();
+                        continue;
 
                     projectBeneficiaries[projectId].Rows.Add(personId, GetStringValue(row, "Name"));
                 }
@@ -801,11 +806,12 @@ namespace MyWorkApplication
             try
             {
                 string query = @"
-                        SELECT person.P_ID AS ID,
+                        SELECT DISTINCT person.P_ID AS ID,
                                CONCAT(P_FirstName, ' ', P_LastName, ' ابن/ة ', P_FatherName) AS Name
                         FROM person_microproject
                         LEFT JOIN person ON person.P_ID = person_microproject.Person_ID
-                        WHERE person_microproject.MicroProject_ID = @ProjectId
+                        JOIN microproject MP ON MP.MP_ID=person_microproject.MicroProject_ID
+                        WHERE MP.MP_ID = @ProjectId AND " + EligibleProjectState + @"
                         ORDER BY Name ASC";
 
                 MySqlCommand command = new MySqlCommand(query, Program.MyConn);
@@ -1856,13 +1862,15 @@ namespace MyWorkApplication
                                 throw new InvalidOperationException("تغيّرت حالة اللقاء. يرجى إعادة فتحه قبل الحفظ.");
                         }
                         UpdateProfessionMeeting(transaction, meetingId, draft);
-                        DeleteProfessionMeetingDetails(transaction, meetingId);
                     }
                     else
                     {
                         meetingId = InsertProfessionMeeting(transaction, draft);
                     }
 
+                    ValidateMeetingProjectEligibility(transaction, meetingId);
+                    if (updateMode)
+                        DeleteProfessionMeetingDetails(transaction, meetingId);
                     SaveMeetingCareers(transaction, meetingId);
                     SaveSurveyAnswers(transaction, meetingId);
                     if (draft)
@@ -2374,20 +2382,24 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
             DataGridViewRow row = grid.Rows[rowIndex];
 
             if (projectId.HasValue)
+            {
                 FillParticipantProjectRow(grid, rowIndex, projectId.Value, personId);
+                SetParticipantProjectCellItems(row.Cells[0] as DataGridViewComboBoxCell, GetProjectIdItems(professionProjectsTable));
+            }
 
             DataGridViewComboBoxCell personCell = row.Cells[1] as DataGridViewComboBoxCell;
-            if (personId.HasValue && personCell != null)
+            object personValue = personId.HasValue && personCell != null
+                ? NormalizeBeneficiaryValue(personCell.DataSource as DataTable, personId.Value) : null;
+            if (personValue != null)
             {
-                object personValue = NormalizeBeneficiaryValue(personCell.DataSource as DataTable, personId.Value);
-                if (personValue != null)
-                    personCell.Value = personValue;
+                personCell.Value = personValue;
             }
             else
             {
                 row.Cells[1] = new DataGridViewTextBoxCell();
                 row.Cells[1].Value = personName;
                 row.Cells[1].Tag = personId.HasValue ? personId.Value.ToString() : null;
+                row.Cells[1].ReadOnly = projectId.HasValue && FindProjectRow(projectId.Value) == null;
                 ApplyApplicationNewGridCellStyle(row.Cells[1].Style);
             }
 
@@ -3312,6 +3324,61 @@ VALUES (@MeetingId, @Challenge, @ChallengeCount, @SuggestedSolution, @SortOrder)
                     Parameter("@SortOrder", sortOrder));
 
                 sortOrder++;
+            }
+        }
+
+        private void ValidateMeetingProjectEligibility(MySqlTransaction transaction, int meetingId)
+        {
+            var eligibility = new Dictionary<int, bool>();
+            ValidateGridProjectEligibility(transaction, meetingId, attendees_dataGridView, null, eligibility);
+            ValidateGridProjectEligibility(transaction, meetingId, participant1_dataGridView, GetQuestionId("19"), eligibility);
+            ValidateGridProjectEligibility(transaction, meetingId, participant2_dataGridView, GetQuestionId("20"), eligibility);
+            ValidateGridProjectEligibility(transaction, meetingId, participant3_dataGridView, GetQuestionId("21"), eligibility);
+            ValidateGridProjectEligibility(transaction, meetingId, participant4_dataGridView, GetQuestionId("22"), eligibility);
+        }
+
+        private void ValidateGridProjectEligibility(MySqlTransaction transaction, int meetingId,
+            DataGridView grid, int? questionId, Dictionary<int, bool> eligibility)
+        {
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                if (row.IsNewRow)
+                    continue;
+                int? projectId = GetNullableIntFromCell(row, 0);
+                if (!projectId.HasValue)
+                    continue;
+
+                bool eligible;
+                if (!eligibility.TryGetValue(projectId.Value, out eligible))
+                {
+                    using (var command = new MySqlCommand("SELECT EXISTS (SELECT 1 FROM microproject MP WHERE MP.MP_ID=@ProjectId AND " + EligibleProjectState + ")", Program.MyConn, transaction))
+                    {
+                        command.Parameters.AddWithValue("@ProjectId", projectId.Value);
+                        eligible = Convert.ToBoolean(command.ExecuteScalar());
+                        eligibility.Add(projectId.Value, eligible);
+                    }
+                }
+                if (eligible)
+                    continue;
+
+                // Only the original association in this question or attendance list can be retained.
+                string source = questionId.HasValue ? "profession_meeting_participant" : "profession_meeting_attendee";
+                string nameColumn = questionId.HasValue ? "Person_Name" : "Attendee_Name";
+                string questionFilter = questionId.HasValue ? " AND Question_ID=@QuestionId" : "";
+                string query = "SELECT EXISTS (SELECT 1 FROM " + source +
+                    " WHERE Meeting_ID=@MeetingId AND MicroProject_ID=@ProjectId AND Person_ID <=> @PersonId" +
+                    " AND (@PersonId IS NOT NULL OR " + nameColumn + " <=> @PersonName)" + questionFilter + ")";
+                using (var command = new MySqlCommand(query, Program.MyConn, transaction))
+                {
+                    command.Parameters.AddWithValue("@MeetingId", meetingId);
+                    command.Parameters.AddWithValue("@ProjectId", projectId.Value);
+                    command.Parameters.AddWithValue("@PersonId", DbValue(GetPersonIdFromRow(row, transaction)));
+                    command.Parameters.AddWithValue("@PersonName", DbString(GetCellText(row, 1)));
+                    if (questionId.HasValue)
+                        command.Parameters.AddWithValue("@QuestionId", questionId.Value);
+                    if (!Convert.ToBoolean(command.ExecuteScalar()))
+                        throw new InvalidOperationException("المشروع " + projectId.Value + " غير مؤهل للاختيار. اختر مشروعاً ممولاً أو منتهياً.");
+                }
             }
         }
 

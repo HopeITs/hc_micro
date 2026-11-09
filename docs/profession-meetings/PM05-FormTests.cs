@@ -85,6 +85,33 @@ internal static class PM05FormTests
                 var old = (DataSet)Call(form, "SelectProfessionMeeting", 1);
                 var grid = (DataGridView)Field(form, "participant3_dataGridView");
                 Call(form, "LoadParticipantRows", old.Tables[8], "21", grid);
+                var projects = (DataTable)Field(form, "professionProjectsTable");
+                Assert("Only current funded and finished projects appear, without duplicate states", new HashSet<int>(projects.AsEnumerable().Select(row => Convert.ToInt32(row["ProjectId"]))).SetEquals(new[] { 1, 2 }) && projects.Rows.Count == 2);
+                Assert("Historical funding cannot bypass the beneficiary filter", ((DataTable)Call(form, "LoadProjectBeneficiaries", 3)).Rows.Count == 0);
+                Assert("Eligible beneficiary links are deduplicated", ((DataTable)Call(form, "GetProjectBeneficiaries", 1)).Rows.Count == 1);
+
+                Scalar(connection, "UPDATE microproject_state SET Current_State=0 WHERE MicroProject_ID=1; INSERT INTO microproject_state VALUES(1,3,1);");
+                Call(form, "RefreshProfessionProjects");
+                Call(form, "LoadParticipantRows", old.Tables[8], "21", grid);
+                Assert("Previously saved ineligible beneficiary remains readable", Convert.ToInt32(grid.Rows[0].Cells[0].Value) == 1 && Convert.ToString(grid.Rows[0].Cells[1].Value) == "Synthetic person" && grid.Rows[0].Cells[1].ReadOnly);
+                using (var conn = new MySqlConnection(connection))
+                {
+                    conn.Open(); program.GetField("MyConn").SetValue(null, conn);
+                    using (var tx = conn.BeginTransaction())
+                    {
+                        Call(form, "LoadProfessionSaveLookups", tx);
+                        Call(form, "ValidateMeetingProjectEligibility", tx, 1);
+                        Assert("Unchanged historical association passes save validation", true);
+                        bool rejected = false;
+                        try { Call(form, "ValidateMeetingProjectEligibility", tx, -1); }
+                        catch (InvalidOperationException) { rejected = true; }
+                        Assert("A new ineligible association is rejected at save", rejected);
+                        tx.Rollback();
+                    }
+                }
+                Scalar(connection, "DELETE FROM microproject_state WHERE MicroProject_ID=1 AND State_ID=3; UPDATE microproject_state SET Current_State=1 WHERE MicroProject_ID=1 AND State_ID=1;");
+                Call(form, "RefreshProfessionProjects");
+                Call(form, "LoadParticipantRows", old.Tables[8], "21", grid);
                 int rows = grid.Rows.Count;
                 Check(form, 1, false);
                 Assert("Changing careers preserves participant rows and saved project", grid.Rows.Count == rows && Convert.ToInt32(grid.Rows[0].Cells[0].Value) == 1);

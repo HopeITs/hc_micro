@@ -13,10 +13,11 @@ Branch: profession-meetings-improvements. Authorized delivery so far: requiremen
 | PM-05 | Verified locally | Multi-profession Designer UI, canonical transactional persistence, lookup union and search display/filters. MSBuild succeeds; 16 compiled WinForms/MySQL checks pass; native screenshots inspected; compiled DesignSurface load verified. See PM-05-Multi-Profession-Handoff.md. |
 | PM-06 | Verified locally | Designer question-1 options stacked to match user reference; question-1 Other field styled like question 7, with question-1/question-4 details always visible. Attendance-total and attendee-name equality removed. MSBuild succeeded; 54 new checks plus 16 regression checks passed. See PM-06-Survey-Handoff.md. |
 | PM-07 | Verified locally | Draft and final save lifecycle, state display and stale draft rejection. Debug build and 79 isolated checks passed. See PM-07-Draft-Handoff.md. |
-| PM-08 through PM-16 | Not started | Next: beneficiary eligibility filtering. Preserve dependency order; external gates remain explicit. |
+| PM-08 | Verified locally | Current-state eligibility, preserved historical links and save-time checks. Debug build and 85 isolated checks passed. See PM-08-Eligibility-Handoff.md. |
+| PM-09 through PM-16 | Not started | Next: specialization autocomplete. Preserve dependency order; external gates remain explicit. |
 
 Technical defaults selected within scope: canonical meeting-career junction with deterministic legacy Career_ID projection; SubCategory_ID NULL for cross-category meetings; missing draft header values nullable; explicit Draft/Finalized state; guarded irreversible finalization; separate attachment metadata; one-time backfill with safe reruns. See PM-04-Migration-Handoff.md for exact contracts and recovery.
 
 Verification limits: MySQL 8.4.3 only; other branch schemas and MariaDB unverified. PM-04 did not change C#; PM-05 changed the meeting editor/Designer and meeting search only. PM-05 verifies compiled DesignSurface loading, not a manual Visual Studio session or the full login workflow. No real FTP transfers tested. Production database writes remain prohibited without separate authorization. Compatible application rollout and backup verification are release gates, not completed work.
 
-Prior work was committed as d94ea3f and 174e52d. PM-07 changes are uncommitted. Next action: PM-08 implementation. PM-12 must verify actual transfers on authorized test storage. The updated editor/search requires the PM-04 upgrade.
+Prior work was committed as d94ea3f, 174e52d and f6fa65e. PM-08 changes are uncommitted. Next action: PM-09 implementation. PM-12 must verify actual transfers on authorized test storage. The updated editor/search requires the PM-04 upgrade.
