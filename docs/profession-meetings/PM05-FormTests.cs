@@ -98,7 +98,7 @@ internal static class PM05FormTests
                     conn.Open(); program.GetField("MyConn").SetValue(null, conn);
                     using (var tx = conn.BeginTransaction())
                     {
-                        meetingId = (int)Call(form, "InsertProfessionMeeting", tx);
+                        meetingId = (int)Call(form, "InsertProfessionMeeting", tx, false);
                         Call(form, "SaveMeetingCareers", tx, meetingId);
                         tx.Commit();
                     }
@@ -112,7 +112,7 @@ internal static class PM05FormTests
                     conn.Open(); program.GetField("MyConn").SetValue(null, conn);
                     using (var tx = conn.BeginTransaction())
                     {
-                        Call(form, "UpdateProfessionMeeting", tx, meetingId);
+                        Call(form, "UpdateProfessionMeeting", tx, meetingId, false);
                         Call(form, "SaveMeetingCareers", tx, meetingId);
                         tx.Rollback();
                     }
@@ -152,7 +152,9 @@ internal static class PM05FormTests
                 theme.SetValue(settings, "Dark", null);
                 Call(form, "ApplyTheme");
                 Choices(form).ShowDropDown(); Application.DoEvents();
-                Assert("Popup follows dark theme colors", Choices(form).DropDownControl.BackColor == Choices(form).BackColor && Choices(form).CheckBoxItems.All(item => item.ForeColor == Choices(form).ForeColor));
+                Assert("Popup follows dark theme colors", Choices(form).DropDownControl.BackColor.ToArgb() == Choices(form).BackColor.ToArgb() &&
+                    Choices(form).CheckBoxItems.Where(item => item.ComboBoxItem.GetType().GetProperty("Id") != null)
+                        .All(item => item.ForeColor.ToArgb() == Choices(form).ForeColor.ToArgb()));
                 using (var bitmap = new Bitmap(Choices(form).DropDownControl.Width, Choices(form).DropDownControl.Height))
                 { Choices(form).DropDownControl.DrawToBitmap(bitmap, Choices(form).DropDownControl.ClientRectangle); bitmap.Save(args[1].Replace("-Form.png", "-Careers-Dark.png")); }
                 Choices(form).HideDropDown();

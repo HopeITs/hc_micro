@@ -2454,6 +2454,7 @@ WHERE filterLink.Meeting_ID=pm.ID " + careerCondition + ")";
                 string query = @"
 SELECT pm.ID AS 'رقم الاجتماع',
        pm.MeetingDate AS 'تاريخ الاجتماع',
+       CASE WHEN pm.Record_State='Draft' THEN 'مسودة' ELSE 'محفوظ' END AS 'حالة اللقاء',
        IFNULL(careerSummary.EnglishNames, '') AS 'Career',
        IFNULL(careerSummary.ArabicNames, '') AS 'المهنة',
        IFNULL(careerSummary.CategoryNames, '') AS 'Category',

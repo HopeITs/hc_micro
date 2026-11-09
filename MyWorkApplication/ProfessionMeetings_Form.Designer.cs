@@ -318,13 +318,14 @@
             this.programRegistrar_textBox = new System.Windows.Forms.TextBox();
             this.editedBy_label = new System.Windows.Forms.Label();
             this.editedBy_textBox = new System.Windows.Forms.TextBox();
-            this.dateTimePicker1 = new MyWorkApplication.Classes.BCDateTimePicker();
+            this.dateTimePicker1 = new System.Windows.Forms.DateTimePicker();
             this.attendanceCount_numericUpDown = new System.Windows.Forms.NumericUpDown();
             this.professionCareers_toolTip = new System.Windows.Forms.ToolTip(this.components);
             this.title_label = new System.Windows.Forms.Label();
             this.mainLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.saveButtons_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.Save_button = new System.Windows.Forms.Button();
+            this.Draft_button = new System.Windows.Forms.Button();
             this.DeleteMeeting_button = new System.Windows.Forms.Button();
             this.dataGridViewTextBoxColumn1 = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.dataGridViewTextBoxColumn2 = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -4152,6 +4153,8 @@
             this.dateTimePicker1.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             this.dateTimePicker1.RightToLeftLayout = true;
             this.dateTimePicker1.Size = new System.Drawing.Size(214, 24);
+            this.dateTimePicker1.ShowCheckBox = true;
+            this.dateTimePicker1.Checked = false;
             this.dateTimePicker1.TabIndex = 3;
             this.dateTimePicker1.Tag = "CenterText";
             // 
@@ -4206,13 +4209,15 @@
             // 
             // saveButtons_tableLayoutPanel
             // 
-            this.saveButtons_tableLayoutPanel.ColumnCount = 4;
+            this.saveButtons_tableLayoutPanel.ColumnCount = 5;
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
+            this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 105F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 105F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 105F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.saveButtons_tableLayoutPanel.Controls.Add(this.Save_button, 1, 0);
             this.saveButtons_tableLayoutPanel.Controls.Add(this.DeleteMeeting_button, 2, 0);
+            this.saveButtons_tableLayoutPanel.Controls.Add(this.Draft_button, 3, 0);
             this.saveButtons_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.saveButtons_tableLayoutPanel.Location = new System.Drawing.Point(83, 722);
             this.saveButtons_tableLayoutPanel.Name = "saveButtons_tableLayoutPanel";
@@ -4241,6 +4246,17 @@
             this.Save_button.TabIndex = 0;
             this.Save_button.UseVisualStyleBackColor = false;
             this.Save_button.Click += new System.EventHandler(this.Save_button_Click);
+            //
+            // Draft_button
+            //
+            this.Draft_button.Anchor = System.Windows.Forms.AnchorStyles.None;
+            this.Draft_button.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.Draft_button.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
+            this.Draft_button.Name = "Draft_button";
+            this.Draft_button.Size = new System.Drawing.Size(95, 42);
+            this.Draft_button.TabIndex = 2;
+            this.Draft_button.Text = "مسودة";
+            this.Draft_button.Click += new System.EventHandler(this.Draft_button_Click);
             // 
             // DeleteMeeting_button
             // 
@@ -4809,6 +4825,7 @@
         private System.Windows.Forms.TableLayoutPanel mainLayoutPanel;
         private System.Windows.Forms.TableLayoutPanel saveButtons_tableLayoutPanel;
         private System.Windows.Forms.Button Save_button;
+        private System.Windows.Forms.Button Draft_button;
         private System.Windows.Forms.Button DeleteMeeting_button;
         private System.Windows.Forms.Label countOption47_label;
         private System.Windows.Forms.Label countOption48_label;
@@ -4821,7 +4838,7 @@
         private System.Windows.Forms.NumericUpDown countOption18_numericUpDown;
         private System.Windows.Forms.Label countOption38_label;
         private System.Windows.Forms.NumericUpDown countOption19_numericUpDown;
-        private MyWorkApplication.Classes.BCDateTimePicker dateTimePicker1;
+        private System.Windows.Forms.DateTimePicker dateTimePicker1;
         private System.Windows.Forms.DataGridViewTextBoxColumn Column1;
         private System.Windows.Forms.DataGridViewTextBoxColumn season_dataGridView_column0;
         private System.Windows.Forms.DataGridViewTextBoxColumn season_dataGridView_column1;

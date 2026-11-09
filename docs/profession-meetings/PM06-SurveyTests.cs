@@ -30,6 +30,12 @@ public static class PM06SurveyTests
     }
     private static void Validate(object form, string name, string method, bool expected, params object[] args)
     {
+        bool actual=false;
+        int dialogs=WithDialogs(delegate { actual=(bool)Call(form,method,args); });
+        Assert(name,actual==expected && (expected ? dialogs==0 : dialogs>0));
+    }
+    private static int WithDialogs(Action action)
+    {
         int dialogs=0;
         using (var timer=new Timer { Interval=50 })
         {
@@ -42,9 +48,9 @@ public static class PM06SurveyTests
                 },IntPtr.Zero);
             };
             timer.Start();
-            bool actual=(bool)Call(form,method,args);
+            action();
             timer.Stop();
-            Assert(name,actual==expected && (expected ? dialogs==0 : dialogs>0));
+            return dialogs;
         }
     }
     private static string Scalar(string connection,string sql)
@@ -154,19 +160,35 @@ public static class PM06SurveyTests
         attendance.Value=8;
         Validate(form,"Complete fixture remains valid after negative tests","ValidateBeforeSave",true);
         int meetingId;
-        var program=form.GetType().Assembly.GetType("MyWorkApplication.Program");
-        using(var conn=new MySqlConnection(connection))
+        using(var draft=(Form)Activator.CreateInstance(form.GetType()))
         {
-            conn.Open();program.GetField("MyConn").SetValue(null,conn);
-            using(var tx=conn.BeginTransaction())
-            {
-                Call(form,"LoadProfessionSaveLookups",tx);
-                meetingId=(int)Call(form,"InsertProfessionMeeting",tx);
-                Call(form,"SaveMeetingCareers",tx,meetingId);
-                Call(form,"SaveSurveyAnswers",tx,meetingId);
-                Call(form,"SaveMeetingMinutes",tx,meetingId);
-                tx.Commit();
-            }
+            WithDialogs(delegate { Call(draft,"SaveMeeting",true); });
+            meetingId=(int)Field(draft,"currentMeetingId");
+            Assert("Untouched form saves as draft with missing header values",meetingId>0 && Scalar(connection,"SELECT CONCAT(Record_State,':',Career_ID IS NULL,':',MeetingDate IS NULL,':',InvitedCount IS NULL,':',AttendanceCount IS NULL,':',AbsenceCount IS NULL) FROM profession_meeting WHERE ID="+meetingId)=="Draft:1:1:1:1:1");
+            Assert("Untouched draft creates no fabricated survey responses",Scalar(connection,"SELECT (SELECT COUNT(*) FROM profession_meeting_competition WHERE Meeting_ID="+meetingId+")+(SELECT COUNT(*) FROM profession_meeting_challenge WHERE Meeting_ID="+meetingId+")+(SELECT COUNT(*) FROM profession_meeting_option_answer WHERE Meeting_ID="+meetingId+")")=="0");
+            Call(draft,"PopulateProfessionComboBox");
+            Call(draft,"LoadProfessionMeeting",meetingId);
+            Assert("Blank draft reopens without selecting a date",(bool)Field(draft,"isDraftRecord") && !((DateTimePicker)Field(draft,"dateTimePicker1")).Checked);
+            WithDialogs(delegate { Call(draft,"SaveMeeting",false); });
+            Assert("Incomplete draft cannot be finalized",Scalar(connection,"SELECT Record_State FROM profession_meeting WHERE ID="+meetingId)=="Draft");
+            ((TextBox)Field(draft,"question1Other_textBox")).Text="Draft detail";
+            draft.GetType().GetField("professionMeeting_IsDirty",Private).SetValue(draft,true);
+            WithDialogs(delegate { Call(draft,"SaveMeeting",true); });
+            Assert("Draft edits update the same record and retain unselected details",(int)Field(draft,"currentMeetingId")==meetingId && Scalar(connection,"SELECT CONCAT(Is_Selected,':',Other_Text) FROM profession_meeting_option_answer WHERE Meeting_ID="+meetingId)=="0:Draft detail");
+            Call(draft,"LoadProfessionMeeting",meetingId);
+            Assert("Unselected details reload without selecting Other",((NumericUpDown)Field(draft,"question1Other_numericUpDown")).Value==0 && ((TextBox)Field(draft,"question1Other_textBox")).Text=="Draft detail");
+
+            Call(form,"SetProfessionMeetingUpdateMode",meetingId);
+            form.GetType().GetField("isDraftRecord",Private).SetValue(form,true);
+            WithDialogs(delegate { Call(form,"SaveMeeting",false); });
+            Assert("Finalizing keeps the same ID and hides Draft",(int)Field(form,"currentMeetingId")==meetingId && !((Button)Field(form,"Draft_button")).Visible && Scalar(connection,"SELECT Record_State FROM profession_meeting WHERE ID="+meetingId)=="Finalized");
+            ((TextBox)Field(draft,"place_textBox")).Text="Stale edit";
+            draft.GetType().GetField("professionMeeting_IsDirty",Private).SetValue(draft,true);
+            WithDialogs(delegate { Call(draft,"SaveMeeting",true); });
+            Assert("Stale draft cannot overwrite a finalized meeting",Scalar(connection,"SELECT CONCAT(Record_State,':',Place) FROM profession_meeting WHERE ID="+meetingId)=="Finalized:Synthetic place");
+            place.Text="Updated finalized place";
+            WithDialogs(delegate { Call(form,"SaveMeeting",false); });
+            Assert("Finalized meeting remains editable",Scalar(connection,"SELECT CONCAT(Record_State,':',Place) FROM profession_meeting WHERE ID="+meetingId)=="Finalized:Updated finalized place");
         }
         Assert("Academic and Other counts persist by stable sort identities",Scalar(connection,
             "SELECT GROUP_CONCAT(CONCAT(o.Sort_Order,':',a.Rank_Value) ORDER BY o.Sort_Order) FROM profession_meeting_option_answer a JOIN profession_option o ON o.ID=a.Option_ID WHERE a.Meeting_ID="+meetingId+" AND o.Question_ID=1 AND o.Sort_Order IN(4,5)")=="4:2,5:2");

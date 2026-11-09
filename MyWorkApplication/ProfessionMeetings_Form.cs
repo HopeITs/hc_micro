@@ -16,6 +16,8 @@ namespace MyWorkApplication
         private readonly MainForm mainForm;
         private int currentMeetingId = -1;
         private bool updateMode;
+        private bool isDraftRecord;
+        private readonly HashSet<NumericUpDown> enteredHeaderCounts = new HashSet<NumericUpDown>();
         private bool userMode;
         private bool professionMeeting_IsDirty;
         private bool updatingGuildOptions;
@@ -201,6 +203,8 @@ namespace MyWorkApplication
 
         private void AttendanceCount_ValueChanged(object sender, EventArgs e)
         {
+            if (userMode && sender is NumericUpDown count)
+                enteredHeaderCounts.Add(count);
             RecalculateAbsenceCount();
         }
 
@@ -364,6 +368,8 @@ namespace MyWorkApplication
 
             Save_button.BackgroundImage = lightTheme ? Resources.Save2_D : Resources.Save2_L;
             Save_button.ForeColor = lightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
+            Draft_button.BackColor = inputBackColor;
+            Draft_button.ForeColor = inputForeColor;
             DeleteMeeting_button.BackgroundImage = lightTheme ? Resources.Delete2_D : Resources.Delete2_L;
             DeleteMeeting_button.ForeColor = lightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
             UpdateDeleteButtonVisibility();
@@ -670,6 +676,8 @@ namespace MyWorkApplication
             {
                 item.Font = professionCareer_comboBox.Font;
                 item.BackColor = professionCareer_comboBox.BackColor;
+                item.ForeColor = professionCareer_comboBox.ForeColor;
+                item.RightToLeft = RightToLeft.Yes;
                 if (item.Checked && item.ComboBoxItem is MeetingCareerChoice)
                     names.Add(item.Text);
             }
@@ -1550,7 +1558,7 @@ namespace MyWorkApplication
             };
 
             foreach (string challenge in challenges)
-                challenges_dataGridView.Rows.Add(challenge, string.Empty, string.Empty);
+                challenges_dataGridView.Rows[challenges_dataGridView.Rows.Add(challenge, string.Empty, string.Empty)].Tag = challenge;
         }
 
         private void ConfigureDataGridViews()
@@ -1765,6 +1773,8 @@ namespace MyWorkApplication
         {
             currentMeetingId = meetingId;
             updateMode = meetingId > 0;
+            if (!updateMode)
+                isDraftRecord = false;
             UpdateDeleteButtonVisibility();
         }
 
@@ -1772,10 +1782,26 @@ namespace MyWorkApplication
         {
             if (DeleteMeeting_button != null)
                 DeleteMeeting_button.Visible = updateMode && currentMeetingId > 0;
+            bool canSaveDraft = !updateMode || isDraftRecord;
+            Draft_button.Visible = canSaveDraft;
+            dateTimePicker1.ShowCheckBox = canSaveDraft;
+            title_label.Text = updateMode && isDraftRecord ? "لقاء أصحاب المهن (مسودة)" : "لقاء أصحاب المهن";
         }
 
         private void Save_button_Click(object sender, EventArgs e)
         {
+            SaveMeeting(false);
+        }
+
+        private void Draft_button_Click(object sender, EventArgs e)
+        {
+            SaveMeeting(true);
+        }
+
+        private void SaveMeeting(bool draft)
+        {
+            if (draft && updateMode && !isDraftRecord)
+                return;
             bool suppressGridCommitDirty = updateMode && !professionMeeting_IsDirty && !HasCurrentDirtyGridCell();
             bool previousUserMode = userMode;
             if (suppressGridCommitDirty)
@@ -1794,13 +1820,21 @@ namespace MyWorkApplication
                 }
             }
 
-            if (updateMode && !professionMeeting_IsDirty)
+            if (updateMode && !professionMeeting_IsDirty && (draft || !isDraftRecord))
             {
                 MessageBox.Show("لا يوجد أي تغييرات لحفظها ", "Error");
                 return;
             }
 
-            if (!ValidateBeforeSave())
+            if (!draft && !ValidateBeforeSave())
+                return;
+            if (draft && Program.userID <= 0)
+            {
+                MessageBox.Show("يرجى تسجيل الدخول قبل حفظ المسودة.");
+                return;
+            }
+            if (draft && (!ValidateQuestionGridTotal("8", season_dataGridView, 0) ||
+                !ValidateQuestionGridTotal("16", challenges_dataGridView, 1)))
                 return;
 
             bool wasUpdate = updateMode;
@@ -1814,21 +1848,33 @@ namespace MyWorkApplication
                     LoadProfessionSaveLookups(transaction);
                     if (updateMode)
                     {
-                        UpdateProfessionMeeting(transaction, meetingId);
+                        using (var command = new MySqlCommand("SELECT Record_State FROM profession_meeting WHERE ID=@MeetingId FOR UPDATE", Program.MyConn, transaction))
+                        {
+                            command.Parameters.AddWithValue("@MeetingId", meetingId);
+                            string state = Convert.ToString(command.ExecuteScalar());
+                            if (state != (isDraftRecord ? "Draft" : "Finalized"))
+                                throw new InvalidOperationException("تغيّرت حالة اللقاء. يرجى إعادة فتحه قبل الحفظ.");
+                        }
+                        UpdateProfessionMeeting(transaction, meetingId, draft);
                         DeleteProfessionMeetingDetails(transaction, meetingId);
                     }
                     else
                     {
-                        meetingId = InsertProfessionMeeting(transaction);
+                        meetingId = InsertProfessionMeeting(transaction, draft);
                     }
 
                     SaveMeetingCareers(transaction, meetingId);
                     SaveSurveyAnswers(transaction, meetingId);
+                    if (draft)
+                        SaveUnselectedDraftDetails(transaction, meetingId);
                     SaveMeetingMinutes(transaction, meetingId);
                     transaction.Commit();
                 }
 
                 Program.MyConn.Close();
+                isDraftRecord = draft;
+                if (!draft)
+                    dateTimePicker1.Checked = true;
                 SetProfessionMeetingUpdateMode(meetingId);
                 UpdateDeleteButtonVisibility();
                 ResetProfessionMeetingDirty();
@@ -1842,7 +1888,7 @@ namespace MyWorkApplication
                 {
                 }
 
-                MessageBox.Show("تم حفظ لقاء المهن بنجاح");
+                MessageBox.Show(draft ? "تم حفظ المسودة" : "تم حفظ لقاء المهن بنجاح");
             }
             catch (Exception ex)
             {
@@ -1850,7 +1896,7 @@ namespace MyWorkApplication
             }
             finally
             {
-                if (Program.MyConn.State == ConnectionState.Open)
+                if (Program.MyConn != null && Program.MyConn.State == ConnectionState.Open)
                     Program.MyConn.Close();
             }
         }
@@ -2102,11 +2148,17 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
         private void LoadMeetingHeader(DataRow row)
         {
+            isDraftRecord = GetStringValue(row, "Record_State") == "Draft";
+            dateTimePicker1.ShowCheckBox = isDraftRecord;
             dateTimePicker1.Value = GetDateValue(row, "MeetingDate", DateTime.Today);
+            dateTimePicker1.Checked = !row.IsNull("MeetingDate");
             place_textBox.Text = GetStringValue(row, "Place");
             SetNumericValue(invitedCount_numericUpDown, GetIntValue(row, "InvitedCount"));
             SetNumericValue(attendanceCount_numericUpDown, GetIntValue(row, "AttendanceCount"));
             SetNumericValue(absenceCount_numericUpDown, GetIntValue(row, "AbsenceCount"));
+            enteredHeaderCounts.Clear();
+            if (!row.IsNull("InvitedCount")) enteredHeaderCounts.Add(invitedCount_numericUpDown);
+            if (!row.IsNull("AttendanceCount")) enteredHeaderCounts.Add(attendanceCount_numericUpDown);
 
             loadingProfessionProjects = true;
             try
@@ -2200,7 +2252,7 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
                 if (sortOrder.Value == otherSortOrder)
                 {
-                    otherCheckBox.Checked = true;
+                    otherCheckBox.Checked = Convert.ToBoolean(row["Is_Selected"]);
                     otherTextBox.Text = GetStringValue(row, "Other_Text");
                 }
             }
@@ -2893,29 +2945,38 @@ LEFT JOIN profession_question q ON q.ID = o.Question_ID;";
                     Parameter("@MeetingId", meetingId), Parameter("@CareerId", careerId));
         }
 
-        private int InsertProfessionMeeting(MySqlTransaction transaction)
+        private object MeetingCountValue(NumericUpDown control, bool draft)
         {
-            int careerId = selectedCareerIds.Min();
+            bool entered = control == absenceCount_numericUpDown
+                ? enteredHeaderCounts.Contains(invitedCount_numericUpDown) && enteredHeaderCounts.Contains(attendanceCount_numericUpDown)
+                : enteredHeaderCounts.Contains(control);
+            return draft && !entered ? DBNull.Value : (object)Convert.ToInt32(control.Value);
+        }
+
+        private int InsertProfessionMeeting(MySqlTransaction transaction, bool draft)
+        {
+            object careerId = DbValue(selectedCareerIds.Count == 0 ? (int?)null : selectedCareerIds.Min());
             object subCategoryId = DbValue(GetMeetingSubCategoryId());
             object paperRegistrarId = DbValue(GetUserIdByName(paperRegistrar_comboBox.Text));
 
             string query = @"
 INSERT INTO profession_meeting
     (Career_ID, SubCategory_ID, MeetingDate, Place, InvitedCount, AttendanceCount, AbsenceCount,
-     PaperRegistrar_UserID, ProgramRegistrar_UserID, Created_At, Edited_By_UserID, Updated_At)
+     PaperRegistrar_UserID, ProgramRegistrar_UserID, Created_At, Edited_By_UserID, Updated_At, Record_State)
 VALUES
     (@CareerId, @SubCategoryId, @MeetingDate, @Place, @InvitedCount, @AttendanceCount, @AbsenceCount,
-     @PaperRegistrarUserId, @ProgramRegistrarUserId, @CreatedAt, @EditedByUserId, @UpdatedAt);";
+     @PaperRegistrarUserId, @ProgramRegistrarUserId, @CreatedAt, @EditedByUserId, @UpdatedAt, @RecordState);";
 
             using (MySqlCommand command = new MySqlCommand(query, Program.MyConn, transaction))
             {
                 command.Parameters.AddWithValue("@CareerId", careerId);
                 command.Parameters.AddWithValue("@SubCategoryId", subCategoryId);
-                command.Parameters.AddWithValue("@MeetingDate", dateTimePicker1.Value.Date);
+                command.Parameters.AddWithValue("@MeetingDate", draft && !dateTimePicker1.Checked ? DBNull.Value : (object)dateTimePicker1.Value.Date);
+                command.Parameters.AddWithValue("@RecordState", draft ? "Draft" : "Finalized");
                 command.Parameters.AddWithValue("@Place", DbString(place_textBox.Text));
-                command.Parameters.AddWithValue("@InvitedCount", Convert.ToInt32(invitedCount_numericUpDown.Value));
-                command.Parameters.AddWithValue("@AttendanceCount", Convert.ToInt32(attendanceCount_numericUpDown.Value));
-                command.Parameters.AddWithValue("@AbsenceCount", Convert.ToInt32(absenceCount_numericUpDown.Value));
+                command.Parameters.AddWithValue("@InvitedCount", MeetingCountValue(invitedCount_numericUpDown, draft));
+                command.Parameters.AddWithValue("@AttendanceCount", MeetingCountValue(attendanceCount_numericUpDown, draft));
+                command.Parameters.AddWithValue("@AbsenceCount", MeetingCountValue(absenceCount_numericUpDown, draft));
                 command.Parameters.AddWithValue("@PaperRegistrarUserId", paperRegistrarId);
                 command.Parameters.AddWithValue("@ProgramRegistrarUserId", Program.userID);
                 command.Parameters.AddWithValue("@CreatedAt", DateTime.Now);
@@ -2928,9 +2989,9 @@ VALUES
                 return Convert.ToInt32(command.ExecuteScalar());
         }
 
-        private void UpdateProfessionMeeting(MySqlTransaction transaction, int meetingId)
+        private void UpdateProfessionMeeting(MySqlTransaction transaction, int meetingId, bool draft)
         {
-            int careerId = selectedCareerIds.Min();
+            object careerId = DbValue(selectedCareerIds.Count == 0 ? (int?)null : selectedCareerIds.Min());
             object subCategoryId = DbValue(GetMeetingSubCategoryId());
             object paperRegistrarId = DbValue(GetUserIdByName(paperRegistrar_comboBox.Text));
 
@@ -2945,17 +3006,19 @@ UPDATE profession_meeting SET
     AbsenceCount = @AbsenceCount,
     PaperRegistrar_UserID = @PaperRegistrarUserId,
     Edited_By_UserID = @EditedByUserId,
-    Updated_At = @UpdatedAt
+    Updated_At = @UpdatedAt,
+    Record_State = @RecordState
 WHERE ID = @MeetingId;";
 
             ExecuteNonQuery(transaction, query,
                 Parameter("@CareerId", careerId),
                 Parameter("@SubCategoryId", subCategoryId),
-                Parameter("@MeetingDate", dateTimePicker1.Value.Date),
+                Parameter("@MeetingDate", draft && !dateTimePicker1.Checked ? DBNull.Value : (object)dateTimePicker1.Value.Date),
+                Parameter("@RecordState", draft ? "Draft" : "Finalized"),
                 Parameter("@Place", DbString(place_textBox.Text)),
-                Parameter("@InvitedCount", Convert.ToInt32(invitedCount_numericUpDown.Value)),
-                Parameter("@AttendanceCount", Convert.ToInt32(attendanceCount_numericUpDown.Value)),
-                Parameter("@AbsenceCount", Convert.ToInt32(absenceCount_numericUpDown.Value)),
+                Parameter("@InvitedCount", MeetingCountValue(invitedCount_numericUpDown, draft)),
+                Parameter("@AttendanceCount", MeetingCountValue(attendanceCount_numericUpDown, draft)),
+                Parameter("@AbsenceCount", MeetingCountValue(absenceCount_numericUpDown, draft)),
                 Parameter("@PaperRegistrarUserId", paperRegistrarId),
                 Parameter("@EditedByUserId", Program.userID),
                 Parameter("@UpdatedAt", DateTime.Now),
@@ -2980,6 +3043,14 @@ WHERE ID = @MeetingId;";
 
             foreach (string table in tables)
                 ExecuteNonQuery(transaction, "DELETE FROM " + table + " WHERE Meeting_ID = @MeetingId;", Parameter("@MeetingId", meetingId));
+        }
+
+        private void SaveUnselectedDraftDetails(MySqlTransaction transaction, int meetingId)
+        {
+            if (question1Other_numericUpDown.Value == 0 && !string.IsNullOrWhiteSpace(question1Other_textBox.Text))
+                InsertOptionAnswer(transaction, meetingId, "1", 5, false, null, question1Other_textBox.Text.Trim());
+            if (!targetAudience_other_checkBox.Checked && !string.IsNullOrWhiteSpace(targetAudience_other_textBox.Text))
+                InsertOptionAnswer(transaction, meetingId, "4", 10, false, null, targetAudience_other_textBox.Text.Trim());
         }
 
         private void SaveSurveyAnswers(MySqlTransaction transaction, int meetingId)
@@ -3116,6 +3187,8 @@ VALUES (@MeetingId, @OptionId, @IsSelected, @RankValue, @OtherText);";
 
         private void SaveCompetitionRow(MySqlTransaction transaction, int meetingId, string level, NumericUpDown countControl, TextBox reasonTextBox, int sortOrder)
         {
+            if (countControl.Value == 0 && string.IsNullOrWhiteSpace(reasonTextBox.Text))
+                return;
             string query = @"
 INSERT INTO profession_meeting_competition (Meeting_ID, Competition_Level, CountValue, Reason, Sort_Order)
 VALUES (@MeetingId, @Level, @CountValue, @Reason, @SortOrder);";
@@ -3123,7 +3196,7 @@ VALUES (@MeetingId, @Level, @CountValue, @Reason, @SortOrder);";
             ExecuteNonQuery(transaction, query,
                 Parameter("@MeetingId", meetingId),
                 Parameter("@Level", CleanLabelText(level)),
-                Parameter("@CountValue", Convert.ToInt32(countControl.Value)),
+                Parameter("@CountValue", countControl.Value == 0 ? DBNull.Value : (object)Convert.ToInt32(countControl.Value)),
                 Parameter("@Reason", DbString(reasonTextBox.Text)),
                 Parameter("@SortOrder", sortOrder));
         }
@@ -3223,7 +3296,8 @@ VALUES (@MeetingId, @Specialization, @Equipment, @SortOrder);";
                 int? challengeCount = GetNullableIntFromCell(row, 1);
                 string solution = GetCellText(row, 2);
 
-                if (string.IsNullOrWhiteSpace(challenge) && !challengeCount.HasValue && string.IsNullOrWhiteSpace(solution))
+                if ((string.IsNullOrWhiteSpace(challenge) || Equals(row.Tag, challenge)) &&
+                    !challengeCount.HasValue && string.IsNullOrWhiteSpace(solution))
                     continue;
 
                 string query = @"
