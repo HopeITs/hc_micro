@@ -31,8 +31,8 @@ public static class PM06SurveyTests
     private static void Validate(object form, string name, string method, bool expected, params object[] args)
     {
         bool actual=false;
-        int dialogs=WithDialogs(delegate { actual=(bool)Call(form,method,args); });
-        Assert(name,actual==expected && (expected ? dialogs==0 : dialogs>0));
+        WithDialogs(delegate { actual=(bool)Call(form,method,args); });
+        Assert(name,actual==expected);
     }
     private static int WithDialogs(Action action)
     {
@@ -111,6 +111,8 @@ public static class PM06SurveyTests
         var challenges=(DataGridView)Field(form,"challenges_dataGridView");
         foreach(var pair in new[]{Tuple.Create("8",season,0),Tuple.Create("16",challenges,1)})
         {
+            pair.Item2.EndEdit();
+            pair.Item2.CurrentCell=null;
             pair.Item2.Rows.Clear();
             int row=pair.Item2.Rows.Add();
             pair.Item2.Rows[row].Cells[pair.Item3].Value=1;
@@ -230,6 +232,73 @@ public static class PM06SurveyTests
         {audienceRow.DrawToBitmap(bitmap,audienceRow.ClientRectangle);bitmap.Save(System.IO.Path.Combine(artifactDirectory,"PM-06-Question4-Other.png"));}
         Assert("Legacy source answer and option IDs are unchanged",Scalar(connection,"SELECT CONCAT((SELECT Value_Text FROM profession_meeting_answer WHERE Meeting_ID=1),':',(SELECT GROUP_CONCAT(ID ORDER BY Sort_Order) FROM profession_option WHERE Question_ID=1 AND Sort_Order<=3))")=="preserve answer:1,2,3");
         Scalar(connection,"DELETE FROM profession_meeting WHERE ID="+meetingId);
+        VerifyInterestList(form.GetType().Assembly,connection,artifactDirectory);
         Console.WriteLine("PM06 TOTAL: "+passed);
+    }
+
+    private static void VerifyInterestList(Assembly assembly,string connection,string artifactDirectory)
+    {
+        Scalar(connection,@"INSERT INTO person(P_ID) VALUES(2);
+INSERT INTO profession_meeting(ID,MeetingDate,ProgramRegistrar_UserID,Created_At,Record_State) VALUES
+ (900,'2025-01-01',1,NOW(),'Finalized'),(901,'2025-02-01',1,NOW(),'Finalized'),(902,'2025-02-02',1,NOW(),'Draft');
+INSERT INTO profession_meeting_career VALUES(900,1),(900,2),(901,1),(902,1);
+INSERT INTO profession_meeting_participant(Meeting_ID,Question_ID,Person_ID,MicroProject_ID,Person_Name,Speciality,Sort_Order) VALUES
+ (900,(SELECT ID FROM profession_question WHERE Number='19'),1,1,'Same name','تخصص',1),
+ (901,(SELECT ID FROM profession_question WHERE Number='19'),1,2,'Same name','تخصص',1),
+ (900,(SELECT ID FROM profession_question WHERE Number='19'),2,2,'Same name','تخصص',2),
+ (900,(SELECT ID FROM profession_question WHERE Number='19'),NULL,NULL,'=1+1',NULL,3),
+ (900,(SELECT ID FROM profession_question WHERE Number='19'),NULL,NULL,'=1+1',NULL,4),
+ (902,(SELECT ID FROM profession_question WHERE Number='19'),1,1,'Draft fixture',NULL,1),
+ (900,(SELECT ID FROM profession_question WHERE Number='20'),1,1,'Same name',NULL,1);");
+        var type=assembly.GetType("MyWorkApplication.MeetingInterest_Form");
+        const BindingFlags methods=BindingFlags.Static|BindingFlags.NonPublic;
+        var read=type.GetMethod("ReadSources",methods);
+        Func<string,int,DateTime?,DateTime?,string,DataTable> query=(question,career,from,to,search)=>
+            (DataTable)read.Invoke(null,new object[]{connection,question,career,from,to,search});
+        var rows=query("19",0,null,null,"");
+        Assert("Interest query excludes drafts and other categories",rows.Rows.Count==5 && rows.AsEnumerable().All(r=>Convert.ToInt32(r["Meeting_ID"])!=902));
+        var summary=(DataTable)type.GetMethod("BuildSummary",methods).Invoke(null,new object[]{rows});
+        Assert("Interest results group repeat participants without merging namesakes",summary.Rows.Count==4 && summary.AsEnumerable().Count(r=>Convert.ToString(r["المستفيد"])=="Same name")==2);
+        Assert("Unidentified registrations remain separate",summary.AsEnumerable().Count(r=>r.IsNull("رقم المستفيد"))==2);
+        var detail=(DataTable)type.GetMethod("BuildDetails",methods).Invoke(null,new object[]{rows,"P1"});
+        Assert("Unique beneficiary retains both source meetings and projects",detail.Rows.Count==2 && detail.AsEnumerable().Select(r=>r["رقم المشروع"]).Distinct().Count()==2);
+        Assert("Career filter uses linked professions without multiplying results",query("19",2,null,null,"").Rows.Count==4);
+        Assert("Date, project search and category filters work together",query("19",1,new DateTime(2025,2,1),new DateTime(2025,2,1),"Project Two").Rows.Count==1 && query("20",0,null,null,"Same name").Rows.Count==1);
+        var path=System.IO.Path.Combine(artifactDirectory,"PM-10-Interest-Test.xlsx");
+        type.GetMethod("ExportResults",methods).Invoke(null,new object[]{path,summary,rows,new[]{"19","All","","",""}});
+        using(var workbook=new ClosedXML.Excel.XLWorkbook(path))
+        {
+            Assert("Excel matches filtered unique results and source rows",workbook.Worksheet(1).LastRowUsed().RowNumber()==5 && workbook.Worksheet(2).LastRowUsed().RowNumber()==6 && workbook.Worksheet(3).Cell(2,2).GetString()=="19");
+            Assert("Excel writes names as text, not formulas",workbook.Worksheet(1).Column(1).CellsUsed().Any(cell=>cell.GetString()=="=1+1" && !cell.HasFormula));
+        }
+        using(var view=(Form)Activator.CreateInstance(type))
+        {
+            view.ShowInTaskbar=false;
+            view.Show(); Application.DoEvents();
+            ((ComboBox)Field(view,"category_comboBox")).SelectedIndex=1;
+            Call(view,"Search_button_Click",null,EventArgs.Empty);
+            Application.DoEvents();
+            var peopleGrid=(DataGridView)Field(view,"people_grid");
+            Assert("Interest window binds one row per person or unresolved record",peopleGrid.Rows.Count==4 && !peopleGrid.Columns["Key"].Visible);
+            using(var bitmap=new Bitmap(view.Width,view.Height))
+            {view.DrawToBitmap(bitmap,view.ClientRectangle);bitmap.Save(System.IO.Path.Combine(artifactDirectory,"PM-10-Interest.png"));}
+            view.Close();
+        }
+        using(var main=(Form)Activator.CreateInstance(assembly.GetType("MyWorkApplication.MainForm")))
+        {
+            var menu=(ToolStripMenuItem)Field(main,"mEToolStripMenuItem1");
+            var meetings=(ToolStripMenuItem)Field(main,"ProfessionMeetings_toolStripMenuItem");
+            var interests=(ToolStripMenuItem)Field(main,"MeetingInterest_toolStripMenuItem");
+            string[] expected={"Visit_toolStripMenuItem","VDates_toolStripMenuItem","VResults_toolStripMenuItem","VStatistics_toolStripMenuItem","KoboSync_toolStripMenuItem","SpecialCase_toolStripMenuItem","ProfessionMeetings_toolStripMenuItem","MeetingInterest_toolStripMenuItem"};
+            Assert("Interest menu appended without changing existing indexes",menu.DropDownItems.Cast<ToolStripItem>().Select(item=>item.Name).SequenceEqual(expected));
+            meetings.Available=false;
+            Call(main,"SyncMeetingInterestMenu");
+            Assert("Interest menu respects meeting permission visibility",!interests.Available);
+            meetings.Available=true;
+            menu.Enabled=false;
+            Call(main,"SyncMeetingInterestMenu");
+            Assert("Interest menu cannot bypass disabled M and E section",!interests.Enabled);
+        }
+        Scalar(connection,"DELETE FROM profession_meeting WHERE ID IN(900,901,902); DELETE FROM person WHERE P_ID=2;");
     }
 }

@@ -26,6 +26,7 @@ internal static class PM05FormTests
     {
         if (!condition) throw new InvalidOperationException(name);
         Passed.Add(name);
+        Console.WriteLine("PASS: " + name);
     }
     private static HashSet<int> Selected(ProfessionMeetings_Form form) { return (HashSet<int>)Field(form, "selectedCareerIds"); }
     private static CheckBoxComboBox Choices(ProfessionMeetings_Form form) { return (CheckBoxComboBox)Field(form, "professionCareer_comboBox"); }
@@ -214,7 +215,6 @@ internal static class PM05FormTests
             }
             using (var surface = new DesignSurface(typeof(ProfessionMeetings_Form)))
                 Assert("Compiled form loads in WinForms design surface", surface.IsLoaded && surface.LoadErrors.Count == 0);
-            foreach (string test in Passed) Console.WriteLine("PASS: " + test);
             Console.WriteLine("TOTAL: " + Passed.Count);
             return 0;
         }

@@ -15,10 +15,11 @@ Branch: profession-meetings-improvements. Authorized delivery so far: requiremen
 | PM-07 | Verified locally | Draft and final save lifecycle, state display and stale draft rejection. Debug build and 79 isolated checks passed. See PM-07-Draft-Handoff.md. |
 | PM-08 | Verified locally | Current-state eligibility, preserved historical links and save-time checks. Debug build and 85 isolated checks passed. See PM-08-Eligibility-Handoff.md. |
 | PM-09 | Verified locally | Saved specialization suggestions with free text and refresh after save. Debug build and 95 isolated checks passed. See PM-09-Specialization-Handoff.md. |
-| PM-10 through PM-16 | Not started | Next: interest-list filtering. Preserve dependency order and commit completed work before starting the next task. |
+| PM-10 | Verified locally | Finalized interest list, Excel export and final M & E menu position with existing indexes preserved. Debug build and 107 isolated checks passed. See PM-10-Interest-Handoff.md. |
+| PM-11 through PM-16 | Not started | Next: general minutes notes. Preserve dependency order and commit completed work before starting the next task. |
 
 Technical defaults selected within scope: canonical meeting-career junction with deterministic legacy Career_ID projection; SubCategory_ID NULL for cross-category meetings; missing draft header values nullable; explicit Draft/Finalized state; guarded irreversible finalization; separate attachment metadata; one-time backfill with safe reruns. See PM-04-Migration-Handoff.md for exact contracts and recovery.
 
 Verification limits: MySQL 8.4.3 only; other branch schemas and MariaDB unverified. PM-04 did not change C#; PM-05 changed the meeting editor/Designer and meeting search only. PM-05 verifies compiled DesignSurface loading, not a manual Visual Studio session or the full login workflow. No real FTP transfers tested. Production database writes remain prohibited without separate authorization. Compatible application rollout and backup verification are release gates, not completed work.
 
-PM-09 is the latest completed checkpoint. Next: PM-10. PM-12 must verify actual transfers on authorized test storage. The updated editor/search requires the PM-04 upgrade.
+PM-09 is committed as c7c8f23. Commit verified PM-10 before starting PM-11. PM-12 must verify actual transfers on authorized test storage. The updated editor/search requires the PM-04 upgrade.

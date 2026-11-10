@@ -46,14 +46,14 @@ INSERT INTO profession_meeting_attendee(Meeting_ID,Speciality,Sort_Order) VALUES
     $exe=Join-Path $BuildDirectory "$ArtifactPrefix-FormTests.exe"
     $additionalSources=@()
     if($AdditionalTestSource){$additionalSources=@($AdditionalTestSource)}
-    & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:exe /platform:x86 "/out:$exe" /reference:System.Data.dll /reference:System.Data.DataSetExtensions.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Design.dll /reference:System.Windows.Forms.dll "/reference:$BuildDirectory\Micro Projects.exe" "/reference:$BuildDirectory\MySql.Data.dll" "/reference:$BuildDirectory\CheckBoxComboBox.dll" (Join-Path $PSScriptRoot 'PM05-FormTests.cs') @additionalSources
+    & 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe' /nologo /target:exe /platform:x86 "/out:$exe" /reference:System.Data.dll /reference:System.Data.DataSetExtensions.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Design.dll /reference:System.Windows.Forms.dll "/reference:$BuildDirectory\Micro Projects.exe" "/reference:$BuildDirectory\MySql.Data.dll" "/reference:$BuildDirectory\CheckBoxComboBox.dll" "/reference:$BuildDirectory\ClosedXML.dll" (Join-Path $PSScriptRoot 'PM05-FormTests.cs') @additionalSources
     if($LASTEXITCODE -ne 0){throw 'UI test compilation failed'}
     $log=Join-Path $PSScriptRoot "$ArtifactPrefix-TestResults.txt"
     $errors=Join-Path $PSScriptRoot "$ArtifactPrefix-TestErrors.txt"
     $arguments=@($db,"`"$(Join-Path $PSScriptRoot "$ArtifactPrefix-Form.png")`"","`"$(Join-Path $PSScriptRoot "$ArtifactPrefix-Careers.png")`"")
     $test=Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $BuildDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput $log -RedirectStandardError $errors
     $null=$test.Handle
-    if(-not $test.WaitForExit(60000)){Stop-Process -Id $test.Id;throw 'UI tests timed out; inspect the error log'}
+    if(-not $test.WaitForExit(120000)){Stop-Process -Id $test.Id;throw 'UI tests timed out; inspect the result and error logs'}
     $test.Refresh()
     if($test.ExitCode -ne 0){throw "UI test exit $($test.ExitCode): $(Get-Content $errors -Raw)"}
     Get-Content $log

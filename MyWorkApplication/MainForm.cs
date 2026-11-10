@@ -205,6 +205,8 @@ namespace MyWorkApplication
 
                     if (form.Name == "ProfessionMeetings_Form")
                         ((ProfessionMeetings_Form)form).Check_Theme();
+                    if (form is MeetingInterest_Form interest)
+                        interest.Check_Theme();
                     if (form.Name == "KoboSync_Form")
                         ((KoboSync_Form)form).Check_Theme();
                     if (form.Name == "KoboPersonReview_Form")
@@ -268,6 +270,8 @@ namespace MyWorkApplication
 
                     if (form.Name == "ProfessionMeetings_Form")
                         ((ProfessionMeetings_Form)form).Check_Theme();
+                    if (form is MeetingInterest_Form interest)
+                        interest.Check_Theme();
                     if (form.Name == "KoboSync_Form")
                         ((KoboSync_Form)form).Check_Theme();
                     if (form.Name == "KoboPersonReview_Form")
@@ -524,6 +528,18 @@ namespace MyWorkApplication
             {
                 MessageBox.Show(ex.Message);
             }
+            finally
+            {
+                SyncMeetingInterestMenu();
+            }
+        }
+
+        private void SyncMeetingInterestMenu()
+        {
+            MeetingInterest_toolStripMenuItem.Available = mEToolStripMenuItem1.Available && ProfessionMeetings_toolStripMenuItem.Available;
+            MeetingInterest_toolStripMenuItem.Enabled = mEToolStripMenuItem1.Enabled && ProfessionMeetings_toolStripMenuItem.Enabled;
+            MeetingInterest_toolStripMenuItem.ShortcutKeys = MeetingInterest_toolStripMenuItem.Available && MeetingInterest_toolStripMenuItem.Enabled
+                ? Keys.Alt | Keys.Shift | Keys.I : Keys.None;
         }
 
         // Method to hide and disable shortcut keys for a menu item
@@ -736,6 +752,13 @@ namespace MyWorkApplication
             {
                 MessageBox.Show(ex.Message);
             }
+        }
+
+        private void meetingInterestToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (!MeetingInterest_toolStripMenuItem.Available || !MeetingInterest_toolStripMenuItem.Enabled)
+                return;
+            showNewTab(new MeetingInterest_Form(), "Meeting Participation Interests", 0);
         }
 
         private void koboSyncToolStripMenuItem_Click(object sender, EventArgs e)

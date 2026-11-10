@@ -1,0 +1,109 @@
+PASS: Cross-category checks survive selector filtering
+PASS: Mixed categories project to NULL
+PASS: Project lookup combines both careers
+PASS: Checkbox selection marks form dirty
+PASS: Only current funded and finished projects appear, without duplicate states
+PASS: Historical funding cannot bypass the beneficiary filter
+PASS: Eligible beneficiary links are deduplicated
+PASS: Previously saved ineligible beneficiary remains readable
+PASS: Unchanged historical association passes save validation
+PASS: A new ineligible association is rejected at save
+PASS: Changing careers preserves participant rows and saved project
+PASS: Single category projection follows chosen career not selector
+PASS: Header and both canonical links persist atomically
+PASS: Rolled-back edit retains old header and links
+PASS: Reload restores all careers with NULL category
+PASS06: Question one presents five vertically stacked options
+PASS06: Counts align right of labels and Other details align left
+PASS06: Stacked options do not overlap the following question
+PASS06: Question one Other details stay visible with zero count
+PASS06: Other count keeps detail field visible
+PASS06: Zeroing Other preserves its visible editable details
+PASS06: Question one Other textbox matches question seven size margins and alignment
+PASS06: Question four Other textbox is visible without selecting Other
+PASS06: Unchecking question four Other retains visible text
+PASS06: Q1 below attendance accepted
+PASS06: Q1 above attendance accepted
+PASS06: Q1 zero count accepted
+PASS06: Q2 below attendance accepted
+PASS06: Q2 above attendance accepted
+PASS06: Q2 zero count accepted
+PASS06: Q3 below attendance accepted
+PASS06: Q3 above attendance accepted
+PASS06: Q3 zero count accepted
+PASS06: Q6 below attendance accepted
+PASS06: Q6 above attendance accepted
+PASS06: Q6 zero count accepted
+PASS06: Q7 below attendance accepted
+PASS06: Q7 above attendance accepted
+PASS06: Q7 zero count accepted
+PASS06: Q11 below attendance accepted
+PASS06: Q11 above attendance accepted
+PASS06: Q11 zero count accepted
+PASS06: Q13 below attendance accepted
+PASS06: Q13 above attendance accepted
+PASS06: Q13 zero count accepted
+PASS06: Q17 below attendance accepted
+PASS06: Q17 above attendance accepted
+PASS06: Q17 zero count accepted
+PASS06: Grid Q8 below attendance accepted
+PASS06: Grid Q8 above attendance accepted
+PASS06: Grid Q8 rejects negative count
+PASS06: Grid Q8 rejects fractional count
+PASS06: Grid Q16 below attendance accepted
+PASS06: Grid Q16 above attendance accepted
+PASS06: Grid Q16 rejects negative count
+PASS06: Grid Q16 rejects fractional count
+PASS06: Final save accepts empty attendee list and mismatched answer totals
+PASS06: Final save accepts more attendee names than attendance
+PASS06: Other details remain required for final save
+PASS06: Question four Other details remain conditionally required
+PASS06: Required meeting place remains enforced
+PASS06: Required text answer remains enforced
+PASS06: Required final attendance remains enforced
+PASS06: Complete fixture remains valid after negative tests
+PASS06: Specialization suggestions include project, equipment, attendance and participant history
+PASS06: Specialization suggestions trim and deduplicate existing values
+PASS06: Specialization editor suggests without replacing new Arabic text
+PASS06: Reused editor clears autocomplete in other columns
+PASS06: Specialization suggestions enabled for attendees_dataGridView
+PASS06: Specialization suggestions enabled for participant1_dataGridView
+PASS06: Specialization suggestions enabled for participant2_dataGridView
+PASS06: Specialization suggestions enabled for participant3_dataGridView
+PASS06: Specialization suggestions enabled for participant4_dataGridView
+PASS06: Untouched form saves as draft with missing header values
+PASS06: Untouched draft creates no fabricated survey responses
+PASS06: Blank draft reopens without selecting a date
+PASS06: Incomplete draft cannot be finalized
+PASS06: Draft edits update the same record and retain unselected details
+PASS06: Unselected details reload without selecting Other
+PASS06: Finalizing keeps the same ID and hides Draft
+PASS06: Stale draft cannot overwrite a finalized meeting
+PASS06: Finalized meeting remains editable
+PASS06: Academic and Other counts persist by stable sort identities
+PASS06: Arabic Other details persist
+PASS06: New specialization saves trimmed and appears in refreshed suggestions
+PASS06: New answers reload including visible Other details
+PASS06: Reset and reload keep question four Other visible
+PASS06: Legacy source answer and option IDs are unchanged
+PASS06: Interest query excludes drafts and other categories
+PASS06: Interest results group repeat participants without merging namesakes
+PASS06: Unidentified registrations remain separate
+PASS06: Unique beneficiary retains both source meetings and projects
+PASS06: Career filter uses linked professions without multiplying results
+PASS06: Date, project search and category filters work together
+PASS06: Excel matches filtered unique results and source rows
+PASS06: Excel writes names as text, not formulas
+PASS06: Interest window binds one row per person or unresolved record
+PASS06: Interest menu appended without changing existing indexes
+PASS06: Interest menu respects meeting permission visibility
+PASS06: Interest menu cannot bypass disabled M and E section
+PM06 TOTAL: 85
+PASS: RTL popup has inspectable stable width
+PASS: Popup follows dark theme colors
+PASS: Meeting list shows each meeting once
+PASS: Meeting list displays both selected careers
+PASS: Filtering by first career finds shared meeting once
+PASS: Filtering by second career includes legacy and shared meetings
+PASS: Compiled form loads in WinForms design surface
+TOTAL: 22
