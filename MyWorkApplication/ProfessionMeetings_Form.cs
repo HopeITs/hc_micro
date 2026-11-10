@@ -358,7 +358,8 @@ namespace MyWorkApplication
                 question58_label,
                 question59_label,
                 question60_label,
-                question61_label
+                question61_label,
+                minutesNotes_label
             };
 
             foreach (Label headerLabel in headerLabels)
@@ -369,8 +370,8 @@ namespace MyWorkApplication
 
             Save_button.BackgroundImage = lightTheme ? Resources.Save2_D : Resources.Save2_L;
             Save_button.ForeColor = lightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
-            Draft_button.BackColor = inputBackColor;
-            Draft_button.ForeColor = inputForeColor;
+            Draft_button.BackColor = NewTheme.light_red;
+            Draft_button.ForeColor = Color.White;
             DeleteMeeting_button.BackgroundImage = lightTheme ? Resources.Delete2_D : Resources.Delete2_L;
             DeleteMeeting_button.ForeColor = lightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
             UpdateDeleteButtonVisibility();
@@ -2217,6 +2218,7 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
 
         private void LoadMeetingHeader(DataRow row)
         {
+            minutesNotes_richTextBox.Text = GetStringValue(row, "Minutes_Notes");
             isDraftRecord = GetStringValue(row, "Record_State") == "Draft";
             dateTimePicker1.ShowCheckBox = isDraftRecord;
             dateTimePicker1.Value = GetDateValue(row, "MeetingDate", DateTime.Today);
@@ -3171,6 +3173,10 @@ WHERE ID = @MeetingId;";
 
         private void SaveMeetingMinutes(MySqlTransaction transaction, int meetingId)
         {
+            ExecuteNonQuery(transaction,
+                "UPDATE profession_meeting SET Minutes_Notes=@Notes WHERE ID=@MeetingId",
+                Parameter("@Notes", minutesNotes_richTextBox.Text.Trim()),
+                Parameter("@MeetingId", meetingId));
             SaveAttendeeRows(transaction, meetingId);
             SaveMinuteText(transaction, meetingId, 1, memo7_richTextBox.Text);
             SaveMinuteText(transaction, meetingId, 2, memo8_richTextBox.Text);
