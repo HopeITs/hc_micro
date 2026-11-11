@@ -2271,7 +2271,10 @@ WHERE mc.Meeting_ID = @MeetingId ORDER BY mc.Career_ID;";
             for (int number = 1; number <= questions.Length; number++)
             {
                 if (sections.TryGetValue(number, out Label section)) body.Append(WordParagraph(section.Text, true));
-                body.Append(WordParagraph(questions[number - 1].Text, true));
+                var question = WordParagraph(questions[number - 1].Text, true);
+                if (number > 1)
+                    question.ParagraphProperties.SpacingBetweenLines.Before = "255"; // 180 twips + 5 px at 96 DPI.
+                body.Append(question);
                 string key = number.ToString();
                 foreach (DataRow row in data.Tables[1].AsEnumerable().Where(r => Convert.ToString(r["QuestionNumber"]) == key))
                     body.Append(WordParagraph(GetStringValue(row, "Value_Text") + " " + Convert.ToString(row["Value_Number"])));
@@ -2294,6 +2297,8 @@ WHERE mc.Meeting_ID = @MeetingId ORDER BY mc.Career_ID;";
             }
         }
 
+        private const string WordHeadingRed = "A53630";
+
         private static W.Paragraph WordParagraph(string text, bool bold = false)
         {
             bool title = text == "استبيان لقاء أصحاب المهن" || text == "محضر اجتماع لقاء المهن";
@@ -2308,7 +2313,7 @@ WHERE mc.Meeting_ID = @MeetingId ORDER BY mc.Career_ID;";
             properties.Append(new W.RunFonts { Ascii = font, HighAnsi = font, ComplexScript = font });
             if (bold) properties.Append(new W.Bold(), new W.BoldComplexScript());
             string size = title ? "32" : sectionHeading ? "28" : bold ? "26" : "24";
-            properties.Append(new W.Color { Val = title ? "A51E22" : sectionHeading ? "CE2027" : "222222" },
+            properties.Append(new W.Color { Val = title || sectionHeading ? WordHeadingRed : "222222" },
                 new W.FontSize { Val = size }, new W.FontSizeComplexScript { Val = size });
             properties.Append(new W.RightToLeftText());
             var run = new W.Run(properties);
@@ -2336,7 +2341,7 @@ WHERE mc.Meeting_ID = @MeetingId ORDER BY mc.Career_ID;";
             table.Append(headerRow);
             foreach (var cell in headerRow.Elements<W.TableCell>())
             {
-                cell.PrependChild(new W.TableCellProperties(new W.Shading { Fill = "A53630", Val = W.ShadingPatternValues.Clear }));
+                cell.PrependChild(new W.TableCellProperties(new W.Shading { Fill = WordHeadingRed, Val = W.ShadingPatternValues.Clear }));
                 foreach (var run in cell.Descendants<W.Run>()) run.RunProperties.Color = new W.Color { Val = "FFFFFF" };
             }
             foreach (var row in rows)
