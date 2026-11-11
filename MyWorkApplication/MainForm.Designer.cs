@@ -126,6 +126,7 @@
             this.SpecialCase_toolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.ProfessionMeetings_toolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.MeetingInterest_toolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.MeetingStatistics_toolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.toolsToolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             this.Search_toolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.Statistics_toolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1029,7 +1030,8 @@
             this.KoboSync_toolStripMenuItem,
             this.SpecialCase_toolStripMenuItem,
             this.ProfessionMeetings_toolStripMenuItem,
-            this.MeetingInterest_toolStripMenuItem});
+            this.MeetingInterest_toolStripMenuItem,
+            this.MeetingStatistics_toolStripMenuItem});
             this.mEToolStripMenuItem1.Name = "mEToolStripMenuItem1";
             this.mEToolStripMenuItem1.ShowShortcutKeys = false;
             this.mEToolStripMenuItem1.Size = new System.Drawing.Size(57, 29);
@@ -1087,6 +1089,9 @@
             this.MeetingInterest_toolStripMenuItem.Size = new System.Drawing.Size(228, 22);
             this.MeetingInterest_toolStripMenuItem.Text = "Meeting Participation Interests";
             this.MeetingInterest_toolStripMenuItem.Click += new System.EventHandler(this.meetingInterestToolStripMenuItem_Click);
+            this.MeetingStatistics_toolStripMenuItem.Name = "MeetingStatistics_toolStripMenuItem";
+            this.MeetingStatistics_toolStripMenuItem.Text = "Profession Meeting Statistics";
+            this.MeetingStatistics_toolStripMenuItem.Click += new System.EventHandler(this.meetingStatisticsToolStripMenuItem_Click);
             // 
             // toolsToolStripMenuItem1
             // 
@@ -1359,6 +1364,7 @@
         private System.Windows.Forms.ToolStripMenuItem SpecialCase_toolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem ProfessionMeetings_toolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem MeetingInterest_toolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem MeetingStatistics_toolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem toolsToolStripMenuItem1;
         private System.Windows.Forms.ToolStripMenuItem Search_toolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem Statistics_toolStripMenuItem;

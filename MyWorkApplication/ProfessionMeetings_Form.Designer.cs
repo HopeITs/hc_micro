@@ -362,7 +362,8 @@
             this.profession_label = new System.Windows.Forms.Label();
             this.professionSelector_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.professionSubCategory_comboBox = new System.Windows.Forms.ComboBox();
-            this.professionCareer_comboBox = new PresentationControls.CheckBoxComboBox();
+            this.professionCareer_comboBox = new SearchableProfessionComboBox();
+            this.professionCareerSearch = new System.Windows.Forms.TextBox();
             this.meetingDate_label = new System.Windows.Forms.Label();
             this.place_label = new System.Windows.Forms.Label();
             this.place_textBox = new System.Windows.Forms.TextBox();
@@ -4033,7 +4034,15 @@
             this.professionCareer_comboBox.CheckBoxProperties = checkBoxProperties1;
             this.professionCareer_comboBox.DisplayMemberSingleItem = "";
             this.professionCareer_comboBox.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-            this.professionCareer_comboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.professionCareerSearch.Name = "professionCareerSearch";
+            this.professionCareerSearch.Dock = System.Windows.Forms.DockStyle.Top;
+            this.professionCareerSearch.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
+            this.professionCareerSearch.AccessibleName = "بحث عن مهنة";
+            this.professionCareerSearch.TextChanged += this.ProfessionCareerSearchChanged;
+            this.professionCareer_comboBox.DropDownControl.Controls.Add(this.professionCareerSearch);
+            this.professionCareerSearch.SendToBack();
+            this.professionCareer_comboBox.SearchBox = this.professionCareerSearch;
+            this.professionCareer_comboBox.ProfessionListClosed += this.ProfessionListClosed;
             this.professionCareer_comboBox.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.professionCareer_comboBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 11F);
             this.professionCareer_comboBox.FormattingEnabled = true;
@@ -4920,7 +4929,8 @@
         private System.Windows.Forms.Label profession_label;
         private System.Windows.Forms.TableLayoutPanel professionSelector_tableLayoutPanel;
         private System.Windows.Forms.ComboBox professionSubCategory_comboBox;
-        private PresentationControls.CheckBoxComboBox professionCareer_comboBox;
+        private SearchableProfessionComboBox professionCareer_comboBox;
+        private System.Windows.Forms.TextBox professionCareerSearch;
         private System.Windows.Forms.ToolTip professionCareers_toolTip;
         private System.Windows.Forms.Label meetingDate_label;
         private System.Windows.Forms.TextBox place_textBox;

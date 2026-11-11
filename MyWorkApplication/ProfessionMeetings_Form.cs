@@ -24,6 +24,8 @@ namespace MyWorkApplication
         private bool professionMeeting_IsDirty;
         private bool updatingGuildOptions;
         private bool loadingProfessionProjects;
+        private bool professionProjectsPending;
+        private PresentationControls.ListSelectionWrapper<MeetingCareerChoice> meetingCareerChoices;
         private bool fillingParticipantProjectRow;
         private bool refreshingParticipantOptions;
         private bool professionMeetingDeleted;
@@ -602,23 +604,26 @@ namespace MyWorkApplication
             loadingProfessionProjects = true;
             try
             {
-                // Force the existing control to discard stale wrappers even when item counts match.
-                professionCareer_comboBox.Clear();
-                professionCareer_comboBox.ClearSelection();
+                var choices = new List<MeetingCareerChoice>();
                 foreach (DataRow row in professionDataSet.Tables[1].Rows)
                 {
                     int id = Convert.ToInt32(row["ID"]);
+                    string name = Convert.ToString(row["Name"]).Trim();
+                    if (!selectedCareerIds.Contains(id) && !name.Any(char.IsLetterOrDigit))
+                        continue;
                     // Keep checked careers visible even when the category filter changes.
                     if (string.IsNullOrWhiteSpace(subCategoryId) ||
                         row["SubCategory_ID"].ToString() == subCategoryId || selectedCareerIds.Contains(id))
-                        professionCareer_comboBox.Items.Add(new MeetingCareerChoice { Id = id, Name = row["Name"].ToString() });
+                        choices.Add(new MeetingCareerChoice { Id = id, Name = name });
                 }
-                foreach (var item in professionCareer_comboBox.CheckBoxItems)
-                {
-                    MeetingCareerChoice choice = item.ComboBoxItem as MeetingCareerChoice;
-                    if (choice != null)
-                        item.Checked = selectedCareerIds.Contains(choice.Id);
-                }
+                meetingCareerChoices = new PresentationControls.ListSelectionWrapper<MeetingCareerChoice>(choices, "Name");
+                foreach (var choice in meetingCareerChoices)
+                    choice.Selected = selectedCareerIds.Contains(choice.Item.Id);
+                professionCareer_comboBox.DisplayMemberSingleItem = "Name";
+                professionCareer_comboBox.DisplayMember = "NameConcatenated";
+                professionCareer_comboBox.DataSource = meetingCareerChoices;
+                professionCareer_comboBox.ValueMember = "Selected";
+                professionCareer_comboBox.DropDownStyle = ComboBoxStyle.DropDownList;
                 StyleCareerChoices();
             }
             finally { loadingProfessionProjects = previousLoading; }
@@ -633,18 +638,29 @@ namespace MyWorkApplication
 
         private void professionCareer_comboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (loadingProfessionProjects)
+            if (loadingProfessionProjects || meetingCareerChoices == null)
                 return;
 
             selectedCareerIds.Clear();
-            foreach (var item in professionCareer_comboBox.CheckBoxItems)
-            {
-                MeetingCareerChoice choice = item.ComboBoxItem as MeetingCareerChoice;
-                if (choice != null && item.Checked)
-                    selectedCareerIds.Add(choice.Id);
-            }
+            foreach (var choice in meetingCareerChoices)
+                if (choice.Selected) selectedCareerIds.Add(choice.Item.Id);
             SetProfessionMeetingDirty();
-            StyleCareerChoices();
+            professionCareers_toolTip.SetToolTip(professionCareer_comboBox, string.Join(Environment.NewLine,
+                meetingCareerChoices.Where(choice => choice.Selected).Select(choice => choice.Item.Name)));
+            professionCareer_comboBox.Invalidate();
+            professionProjectsPending = true;
+            if (!professionCareer_comboBox.ProfessionListOpen) ProfessionListClosed(sender, e);
+        }
+
+        private void ProfessionCareerSearchChanged(object sender, EventArgs e)
+        {
+            professionCareer_comboBox.FilterProfessions(professionCareerSearch.Text);
+        }
+
+        private void ProfessionListClosed(object sender, EventArgs e)
+        {
+            if (!professionProjectsPending || IsDisposed || Disposing) return;
+            professionProjectsPending = false;
             try { RefreshProfessionProjects(); }
             catch (Exception ex) { MessageBox.Show(ex.Message); }
         }
@@ -688,7 +704,7 @@ namespace MyWorkApplication
                 item.BackColor = professionCareer_comboBox.BackColor;
                 item.ForeColor = professionCareer_comboBox.ForeColor;
                 item.RightToLeft = RightToLeft.Yes;
-                if (item.Checked && item.ComboBoxItem is MeetingCareerChoice)
+                if (item.Checked)
                     names.Add(item.Text);
             }
             professionCareers_toolTip.SetToolTip(professionCareer_comboBox, string.Join(Environment.NewLine, names));

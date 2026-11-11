@@ -481,6 +481,12 @@
     <Compile Include="KoboSync_Form.Designer.cs">
       <DependentUpon>KoboSync_Form.cs</DependentUpon>
     </Compile>
+    <Compile Include="MeetingStatistics_Form.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MeetingStatistics_Form.Designer.cs">
+      <DependentUpon>MeetingStatistics_Form.cs</DependentUpon>
+    </Compile>
     <Compile Include="MeetingInterest_Form.cs">
       <SubType>Form</SubType>
     </Compile>

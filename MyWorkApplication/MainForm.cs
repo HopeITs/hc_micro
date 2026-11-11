@@ -538,8 +538,12 @@ namespace MyWorkApplication
         {
             MeetingInterest_toolStripMenuItem.Available = mEToolStripMenuItem1.Available && ProfessionMeetings_toolStripMenuItem.Available;
             MeetingInterest_toolStripMenuItem.Enabled = mEToolStripMenuItem1.Enabled && ProfessionMeetings_toolStripMenuItem.Enabled;
+            MeetingStatistics_toolStripMenuItem.Available = MeetingInterest_toolStripMenuItem.Available;
+            MeetingStatistics_toolStripMenuItem.Enabled = MeetingInterest_toolStripMenuItem.Enabled;
             MeetingInterest_toolStripMenuItem.ShortcutKeys = MeetingInterest_toolStripMenuItem.Available && MeetingInterest_toolStripMenuItem.Enabled
                 ? Keys.Alt | Keys.Shift | Keys.I : Keys.None;
+            MeetingStatistics_toolStripMenuItem.ShortcutKeys = MeetingStatistics_toolStripMenuItem.Available && MeetingStatistics_toolStripMenuItem.Enabled
+                ? Keys.Alt | Keys.Shift | Keys.G : Keys.None;
         }
 
         // Method to hide and disable shortcut keys for a menu item
@@ -752,6 +756,12 @@ namespace MyWorkApplication
             {
                 MessageBox.Show(ex.Message);
             }
+        }
+
+        private void meetingStatisticsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (!MeetingStatistics_toolStripMenuItem.Available || !MeetingStatistics_toolStripMenuItem.Enabled) return;
+            showNewTab(new MeetingStatistics_Form(), "Profession Meeting Statistics", 0);
         }
 
         private void meetingInterestToolStripMenuItem_Click(object sender, EventArgs e)
