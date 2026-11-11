@@ -384,6 +384,7 @@
             this.mainLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.saveButtons_tableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
             this.Save_button = new System.Windows.Forms.Button();
+            this.exportMeetingWord_button = new System.Windows.Forms.Button();
             this.Draft_button = new System.Windows.Forms.Button();
             this.DeleteMeeting_button = new System.Windows.Forms.Button();
             this.dataGridViewTextBoxColumn1 = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -4298,15 +4299,27 @@
             // 
             // saveButtons_tableLayoutPanel
             // 
-            this.saveButtons_tableLayoutPanel.ColumnCount = 5;
+            this.saveButtons_tableLayoutPanel.ColumnCount = 6;
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 105F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 105F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 105F));
+            this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 0F));
             this.saveButtons_tableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50F));
             this.saveButtons_tableLayoutPanel.Controls.Add(this.Save_button, 1, 0);
             this.saveButtons_tableLayoutPanel.Controls.Add(this.DeleteMeeting_button, 2, 0);
             this.saveButtons_tableLayoutPanel.Controls.Add(this.Draft_button, 3, 0);
+            this.saveButtons_tableLayoutPanel.Controls.Add(this.exportMeetingWord_button, 4, 0);
+            this.exportMeetingWord_button.Name = "exportMeetingWord_button";
+            this.exportMeetingWord_button.Text = "تصدير Word";
+            this.exportMeetingWord_button.Anchor = System.Windows.Forms.AnchorStyles.None;
+            this.exportMeetingWord_button.Size = new System.Drawing.Size(95, 32);
+            this.exportMeetingWord_button.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.exportMeetingWord_button.BackColor = System.Drawing.Color.FromArgb(72, 72, 72);
+            this.exportMeetingWord_button.ForeColor = System.Drawing.Color.White;
+            this.exportMeetingWord_button.UseVisualStyleBackColor = false;
+            this.exportMeetingWord_button.Visible = false;
+            this.exportMeetingWord_button.Click += new System.EventHandler(this.ExportMeetingWord_Click);
             this.saveButtons_tableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.saveButtons_tableLayoutPanel.Location = new System.Drawing.Point(83, 722);
             this.saveButtons_tableLayoutPanel.Name = "saveButtons_tableLayoutPanel";
@@ -4926,6 +4939,7 @@
         private System.Windows.Forms.TableLayoutPanel saveButtons_tableLayoutPanel;
         private System.Windows.Forms.Button Save_button;
         private System.Windows.Forms.Button Draft_button;
+        private System.Windows.Forms.Button exportMeetingWord_button;
         private System.Windows.Forms.Button DeleteMeeting_button;
         private System.Windows.Forms.Label countOption47_label;
         private System.Windows.Forms.Label countOption48_label;

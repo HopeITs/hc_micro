@@ -897,6 +897,12 @@
       <Link>SonarLint.xml</Link>
     </AdditionalFiles>
     <Content Include="logo_small.ico" />
+    <Content Include="DocPrint\ProfessionSurvey.docx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="DocPrint\ProfessionMinutes.docx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="DocPrint\cl.docx">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>

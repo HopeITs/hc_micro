@@ -8,6 +8,8 @@ using System.Drawing;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using DocumentFormat.OpenXml.Packaging;
+using W = DocumentFormat.OpenXml.Wordprocessing;
 
 namespace MyWorkApplication
 {
@@ -1857,6 +1859,11 @@ UNION SELECT TRIM(CONVERT(Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM pr
                 DeleteMeeting_button.Visible = updateMode && currentMeetingId > 0;
             bool canSaveDraft = !updateMode || isDraftRecord;
             Draft_button.Visible = canSaveDraft;
+            exportMeetingWord_button.Visible = !canSaveDraft;
+            exportMeetingWord_button.BackColor = Color.FromArgb(72, 72, 72);
+            exportMeetingWord_button.ForeColor = Color.White;
+            saveButtons_tableLayoutPanel.ColumnStyles[3].Width = canSaveDraft ? 105F : 0F;
+            saveButtons_tableLayoutPanel.ColumnStyles[4].Width = canSaveDraft ? 0F : 105F;
             dateTimePicker1.ShowCheckBox = canSaveDraft;
             title_label.Text = updateMode && isDraftRecord ? "لقاء أصحاب المهن (مسودة)" : "لقاء أصحاب المهن";
         }
@@ -2106,7 +2113,7 @@ FROM profession_meeting_answer a
 LEFT JOIN profession_question q ON q.ID = a.Question_ID
 WHERE a.Meeting_ID = @MeetingId;
 
-SELECT q.Number AS QuestionNumber, o.Sort_Order, oa.Is_Selected, oa.Rank_Value, oa.Other_Text
+SELECT q.Number AS QuestionNumber, o.Sort_Order, oa.Is_Selected, oa.Rank_Value, oa.Other_Text, o.Text_Ar
 FROM profession_meeting_option_answer oa
 LEFT JOIN profession_option o ON o.ID = oa.Option_ID
 LEFT JOIN profession_question q ON q.ID = o.Question_ID
@@ -2153,8 +2160,9 @@ FROM profession_meeting_minute
 WHERE Meeting_ID = @MeetingId
 ORDER BY Section_ID;
 
-SELECT Career_ID FROM profession_meeting_career
-WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
+SELECT mc.Career_ID, c.Name AS Career_Name FROM profession_meeting_career mc
+JOIN career c ON c.ID=mc.Career_ID
+WHERE mc.Meeting_ID = @MeetingId ORDER BY mc.Career_ID;";
 
             MySqlCommand command = new MySqlCommand(query, Program.MyConn);
             command.Parameters.AddWithValue("@MeetingId", meetingId);
@@ -2164,6 +2172,176 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
             adapter.Fill(dataSet);
             Program.MyConn.Close();
             return dataSet;
+        }
+
+        private void ExportMeetingWord_Click(object sender, EventArgs e)
+        {
+            if (currentMeetingId <= 0 || isDraftRecord || professionMeeting_IsDirty || HasCurrentDirtyGridCell())
+            {
+                MessageBox.Show("يرجى حفظ اللقاء نهائياً وحفظ التعديلات قبل التصدير.");
+                return;
+            }
+            var menu = new ContextMenuStrip { RightToLeft = RightToLeft.Yes };
+            menu.Items.Add("تصدير الاستبيان", null, (s, args) => ExportMeetingWord(false));
+            menu.Items.Add("تصدير المحضر", null, (s, args) => ExportMeetingWord(true));
+            menu.Closed += (s, args) => BeginInvoke(new Action(menu.Dispose));
+            menu.Show(exportMeetingWord_button, new Point(0, exportMeetingWord_button.Height));
+        }
+
+        private void ExportMeetingWord(bool minutes)
+        {
+            if (currentMeetingId <= 0 || isDraftRecord || professionMeeting_IsDirty || HasCurrentDirtyGridCell()) return;
+            try
+            {
+                var data = SelectProfessionMeeting(currentMeetingId);
+                if (data.Tables[0].Rows.Count == 0 ||
+                    GetStringValue(data.Tables[0].Rows[0], "Record_State") != "Finalized")
+                {
+                    MessageBox.Show("لا يمكن تصدير المسودات.");
+                    return;
+                }
+                string title = minutes ? "محضر اجتماع لقاء المهن" : "استبيان لقاء أصحاب المهن";
+                using (var dialog = new SaveFileDialog { Filter = "Word (*.docx)|*.docx", FileName = title + ".docx", DefaultExt = "docx" })
+                {
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                    WriteMeetingWord(dialog.FileName, data, minutes);
+                }
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تصدير ملف Word: " + ex.Message); }
+        }
+
+        internal void WriteMeetingWord(string path, DataSet data, bool minutes)
+        {
+            if (data.Tables[0].Rows.Count == 0 || GetStringValue(data.Tables[0].Rows[0], "Record_State") != "Finalized")
+                throw new InvalidOperationException("لا يمكن تصدير المسودات.");
+            string template = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(ProfessionMeetings_Form).Assembly.Location), "DocPrint",
+                minutes ? "ProfessionMinutes.docx" : "ProfessionSurvey.docx");
+            using (var buffer = new System.IO.MemoryStream())
+            {
+                byte[] source = System.IO.File.ReadAllBytes(template);
+                buffer.Write(source, 0, source.Length);
+                buffer.Position = 0;
+                using (var document = WordprocessingDocument.Open(buffer, true))
+                {
+                    BuildCleanMeetingWord(document.MainDocumentPart.Document.Body, data, minutes);
+                    document.MainDocumentPart.Document.Save();
+                }
+                System.IO.File.WriteAllBytes(path, buffer.ToArray());
+            }
+        }
+
+        private void BuildCleanMeetingWord(W.Body body, DataSet data, bool minutes)
+        {
+            var section = body.GetFirstChild<W.SectionProperties>();
+            if (section != null) section = (W.SectionProperties)section.CloneNode(true);
+            body.RemoveAllChildren();
+            var header = data.Tables[0].Rows[0];
+            body.Append(WordParagraph(minutes ? "محضر اجتماع لقاء المهن" : "استبيان لقاء أصحاب المهن", true));
+            body.Append(WordParagraph("المهن: " + string.Join("، ", data.Tables[11].AsEnumerable().Select(r => GetStringValue(r, "Career_Name")))));
+            body.Append(WordParagraph("تاريخ اللقاء: " + GetDateValue(header, "MeetingDate", DateTime.Today).ToString("yyyy-MM-dd") +
+                "    المكان: " + header["Place"]));
+            body.Append(WordParagraph("المدعوون: " + header["InvitedCount"] + "    الحضور: " + header["AttendanceCount"] + "    الغياب: " + header["AbsenceCount"]));
+            body.Append(WordParagraph("مسجل الاستمارة على الورق: " + header["PaperRegistrarName"] + "    على البرنامج: " + header["ProgramRegistrarName"]));
+            if (minutes)
+            {
+                body.Append(WordParagraph("أسماء الحضور", true));
+                AppendWordTable(body, data.Tables[9].AsEnumerable(), new[] { "اسم المستفيد", "الاختصاص" }, "Attendee_Name", "Speciality");
+                var headings = new[] { question57_label, question58_label, question59_label, question60_label, question61_label };
+                for (int i = 0; i < headings.Length; i++)
+                {
+                    body.Append(WordParagraph(headings[i].Text, true));
+                    foreach (var row in data.Tables[10].AsEnumerable().Where(r => Convert.ToInt32(r["Section_ID"]) == i + 1))
+                        body.Append(WordParagraph(GetStringValue(row, "Notes")));
+                }
+                body.Append(WordParagraph("ملاحظات عامة", true));
+                body.Append(WordParagraph(GetStringValue(header, "Minutes_Notes")));
+            }
+            else AppendSurveyWord(body, data);
+            if (section != null) body.Append(section);
+        }
+
+        private void AppendSurveyWord(W.Body body, DataSet data)
+        {
+            var questions = new[] { question3_label, question7_label, question11_label, question17_label, question18_label,
+                question19_label, question20_label, question27_label, question28_label, question29_label, question30_label,
+                question33_label, question34_label, question39_label, question40_label, question43_label, question46_label,
+                question51_label, question52_label, question53_label, question54_label, question55_label };
+            var sections = new Dictionary<int, Label> { { 1, section1_label }, { 4, section15_label }, { 12, section31_label },
+                { 16, section41_label }, { 17, section44_label } };
+            for (int number = 1; number <= questions.Length; number++)
+            {
+                if (sections.TryGetValue(number, out Label section)) body.Append(WordParagraph(section.Text, true));
+                body.Append(WordParagraph(questions[number - 1].Text, true));
+                string key = number.ToString();
+                foreach (DataRow row in data.Tables[1].AsEnumerable().Where(r => Convert.ToString(r["QuestionNumber"]) == key))
+                    body.Append(WordParagraph(GetStringValue(row, "Value_Text") + " " + Convert.ToString(row["Value_Number"])));
+                foreach (var row in data.Tables[2].AsEnumerable().Where(r => Convert.ToString(r["QuestionNumber"]) == key).OrderBy(r => Convert.ToInt32(r["Sort_Order"])))
+                {
+                    string value = row.IsNull("Rank_Value") ? (!row.IsNull("Is_Selected") && Convert.ToBoolean(row["Is_Selected"]) ? "✓" : "") : Convert.ToString(row["Rank_Value"]);
+                    body.Append(WordParagraph("[" + value + "] " + GetStringValue(row, "Text_Ar") + " " + GetStringValue(row, "Other_Text")));
+                }
+                switch (number)
+                {
+                    case 6: AppendWordTable(body, data.Tables[3].AsEnumerable(), new[] { "المنافسة", "العدد", "السبب" }, "Competition_Level", "CountValue", "Reason"); break;
+                    case 8: AppendWordTable(body, data.Tables[4].AsEnumerable(), new[] { "العدد", "من", "إلى", "السبب" }, "Season_Count", "From_Period", "To_Period", "Reason"); break;
+                    case 10: AppendWordTable(body, data.Tables[5].AsEnumerable(), new[] { "الماركة" }, "Brand_Name"); break;
+                    case 12: AppendWordTable(body, data.Tables[6].AsEnumerable(), new[] { "الاختصاص", "المعدات" }, "Specialization", "Equipment"); break;
+                    case 16: AppendWordTable(body, data.Tables[7].AsEnumerable(), new[] { "المشكلة", "العدد", "الحل المقترح" }, "Challenge", "Challenge_Count", "Suggested_Solution"); break;
+                }
+                if (number >= 19)
+                    AppendWordTable(body, data.Tables[8].AsEnumerable().Where(r => Convert.ToString(r["QuestionNumber"]) == key),
+                        new[] { "رقم المشروع", "اسم المستفيد", "الاختصاص" }, "MicroProject_ID", "Person_Name", "Speciality");
+            }
+        }
+
+        private static W.Paragraph WordParagraph(string text, bool bold = false)
+        {
+            bool title = text == "استبيان لقاء أصحاب المهن" || text == "محضر اجتماع لقاء المهن";
+            bool sectionHeading = bold && (text.StartsWith("المحور") || text == "ملاحظات عامة" || text == "أسماء الحضور");
+            var pp = new W.ParagraphProperties();
+            if (bold) pp.Append(new W.KeepNext());
+            pp.Append(new W.BiDi(), new W.SpacingBetweenLines { Before = sectionHeading ? "300" : bold ? "180" : "40", After = title ? "260" : "100" });
+            if (title) pp.Append(new W.Justification { Val = W.JustificationValues.Center });
+            var paragraph = new W.Paragraph(pp);
+            var properties = new W.RunProperties();
+            string font = title || sectionHeading ? "SomarSans-SemiBold" : "Arial";
+            properties.Append(new W.RunFonts { Ascii = font, HighAnsi = font, ComplexScript = font });
+            if (bold) properties.Append(new W.Bold(), new W.BoldComplexScript());
+            string size = title ? "32" : sectionHeading ? "28" : bold ? "26" : "24";
+            properties.Append(new W.Color { Val = title ? "A51E22" : sectionHeading ? "CE2027" : "222222" },
+                new W.FontSize { Val = size }, new W.FontSizeComplexScript { Val = size });
+            properties.Append(new W.RightToLeftText());
+            var run = new W.Run(properties);
+            foreach (string line in (text ?? "").Replace("\r", "").Split('\n'))
+            {
+                if (run.ChildElements.Count > 1) run.Append(new W.Break());
+                run.Append(new W.Text(line) { Space = DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve });
+            }
+            paragraph.Append(run);
+            return paragraph;
+        }
+
+        private static void AppendWordTable(W.Body body, IEnumerable<DataRow> rows, string[] headers, params string[] columns)
+        {
+            rows = rows.ToArray();
+            if (!rows.Any()) return;
+            var table = new W.Table(new W.TableProperties(new W.BiDiVisual(),
+                new W.TableWidth { Type = W.TableWidthUnitValues.Pct, Width = "5000" },
+                new W.TableBorders(new W.TopBorder { Val = W.BorderValues.Single }, new W.LeftBorder { Val = W.BorderValues.Single },
+                    new W.BottomBorder { Val = W.BorderValues.Single }, new W.RightBorder { Val = W.BorderValues.Single },
+                    new W.InsideHorizontalBorder { Val = W.BorderValues.Single }, new W.InsideVerticalBorder { Val = W.BorderValues.Single })));
+            table.Append(new W.TableGrid(headers.Select(value => new W.GridColumn())));
+            var headerRow = new W.TableRow(new W.TableRowProperties(new W.TableHeader()));
+            headerRow.Append(headers.Select(value => new W.TableCell(WordParagraph(value, true))));
+            table.Append(headerRow);
+            foreach (var cell in headerRow.Elements<W.TableCell>())
+            {
+                cell.PrependChild(new W.TableCellProperties(new W.Shading { Fill = "A53630", Val = W.ShadingPatternValues.Clear }));
+                foreach (var run in cell.Descendants<W.Run>()) run.RunProperties.Color = new W.Color { Val = "FFFFFF" };
+            }
+            foreach (var row in rows)
+                table.Append(new W.TableRow(columns.Select(column => new W.TableCell(WordParagraph(Convert.ToString(row[column]))))));
+            body.Append(table);
         }
 
         private void ClearProfessionMeetingInputs()
