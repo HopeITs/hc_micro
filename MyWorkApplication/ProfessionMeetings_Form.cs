@@ -372,6 +372,12 @@ namespace MyWorkApplication
             Save_button.ForeColor = lightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
             Draft_button.BackColor = NewTheme.light_red;
             Draft_button.ForeColor = Color.White;
+            foreach (string actionColumn in new[] { "OpenAttachment", "SaveAttachment", "DeleteAttachment" })
+            {
+                minutesAttachments_grid.Columns[actionColumn].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                minutesAttachments_grid.Columns[actionColumn].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                minutesAttachments_grid.Columns[actionColumn].DefaultCellStyle.Padding = new Padding(4);
+            }
             DeleteMeeting_button.BackgroundImage = lightTheme ? Resources.Delete2_D : Resources.Delete2_L;
             DeleteMeeting_button.ForeColor = lightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
             UpdateDeleteButtonVisibility();
@@ -2050,6 +2056,7 @@ UNION SELECT TRIM(CONVERT(Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM pr
                 foreach (DataRow career in dataSet.Tables[11].Rows)
                     selectedCareerIds.Add(Convert.ToInt32(career["Career_ID"]));
                 LoadMeetingHeader(dataSet.Tables[0].Rows[0]);
+                LoadMinutesAttachments();
                 LoadTextAnswers(dataSet.Tables[1]);
                 LoadOptionAnswers(dataSet.Tables[2]);
                 LoadCompetitionRows(dataSet.Tables[3]);
@@ -2735,9 +2742,6 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
             if (!ValidateRequiredRichTextAnswer("18", memo6_richTextBox))
                 return false;
 
-            if (!ValidateMeetingMinuteAnswers())
-                return false;
-
             return true;
         }
 
@@ -2804,21 +2808,6 @@ WHERE Meeting_ID = @MeetingId ORDER BY Career_ID;";
             if (countControl.Value > 0 && string.IsNullOrWhiteSpace(reasonTextBox.Text))
             {
                 MessageBox.Show("عند إدخال عدد في السؤال " + questionNumber + " يجب إدخال السبب");
-                return false;
-            }
-
-            return true;
-        }
-
-        private bool ValidateMeetingMinuteAnswers()
-        {
-            if (string.IsNullOrWhiteSpace(memo7_richTextBox.Text) ||
-                string.IsNullOrWhiteSpace(memo8_richTextBox.Text) ||
-                string.IsNullOrWhiteSpace(memo9_richTextBox.Text) ||
-                string.IsNullOrWhiteSpace(memo10_richTextBox.Text) ||
-                string.IsNullOrWhiteSpace(memo11_richTextBox.Text))
-            {
-                MessageBox.Show("الرجاء تعبئة محضر الاجتماع لكل المحاور");
                 return false;
             }
 
@@ -3183,6 +3172,174 @@ WHERE ID = @MeetingId;";
             SaveMinuteText(transaction, meetingId, 3, memo9_richTextBox.Text);
             SaveMinuteText(transaction, meetingId, 4, memo10_richTextBox.Text);
             SaveMinuteText(transaction, meetingId, 5, memo11_richTextBox.Text);
+        }
+
+        private void UploadMinutes_Click(object sender, EventArgs e)
+        {
+            if (Program.role == 4 || Program.role == 9)
+            {
+                MessageBox.Show("You don't have the permission for this action.");
+                return;
+            }
+            if (currentMeetingId <= 0)
+            {
+                MessageBox.Show("يرجى حفظ اللقاء أو المسودة قبل رفع المرفقات.");
+                return;
+            }
+            using (var dialog = new OpenFileDialog { Filter = "Word / PDF|*.doc;*.docx;*.pdf", Multiselect = true })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                uploadMinutes_button.Enabled = false;
+                try
+                {
+                    var document = new Document();
+                    foreach (string path in dialog.FileNames)
+                    {
+                        string extension = System.IO.Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
+                        if (extension != "doc" && extension != "docx" && extension != "pdf")
+                            throw new InvalidOperationException("يسمح فقط بملفات Word و PDF.");
+                        string original = System.IO.Path.GetFileName(path);
+                        if (original.Length > 255) throw new InvalidOperationException("اسم الملف طويل جداً.");
+                        string stored = "meeting_" + currentMeetingId + "_" + Guid.NewGuid().ToString("N") + "." + extension;
+                        if (!document.SaveDocument(path, stored))
+                            throw new InvalidOperationException("تعذر رفع المرفق بالكامل. لم يتم تسجيله: " + original);
+                        try
+                        {
+                            using (var connection = new MySqlConnection(Program.ConnectionString))
+                            using (var command = new MySqlCommand(
+                                "INSERT INTO profession_meeting_attachment (Meeting_ID,Original_Name,Stored_Name,File_Extension,Uploaded_By_UserID,Uploaded_At) VALUES (@meeting,@original,@stored,@extension,@user,NOW())", connection))
+                            {
+                                connection.Open();
+                                command.Parameters.AddWithValue("@meeting", currentMeetingId);
+                                command.Parameters.AddWithValue("@original", original);
+                                command.Parameters.AddWithValue("@stored", stored);
+                                command.Parameters.AddWithValue("@extension", extension);
+                                command.Parameters.AddWithValue("@user", Program.userID);
+                                command.ExecuteNonQuery();
+                            }
+                        }
+                        catch
+                        {
+                            throw new InvalidOperationException("تم رفع الملف لكن تعذر تسجيله بقاعدة البيانات. اسم الملف على السيرفر: " + stored);
+                        }
+                    }
+                    MessageBox.Show("تم رفع المرفقات بنجاح.");
+                }
+                catch (Exception ex) { MessageBox.Show(ex.Message); }
+                finally { uploadMinutes_button.Enabled = true; LoadMinutesAttachments(); }
+            }
+        }
+
+        private static string MinutesAttachmentFolder()
+        {
+            return System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "MicroProject", "TestAttachments", "ProfessionMeetings");
+        }
+
+        private void LoadMinutesAttachments()
+        {
+            if (currentMeetingId <= 0) { minutesAttachments_grid.DataSource = null; return; }
+            try
+            {
+                using (var connection = new MySqlConnection(Program.ConnectionString))
+                using (var command = new MySqlCommand("SELECT ID, Original_Name, Stored_Name, Uploaded_At FROM profession_meeting_attachment WHERE Meeting_ID=@meeting ORDER BY Uploaded_At DESC, ID DESC", connection))
+                {
+                    command.Parameters.AddWithValue("@meeting", currentMeetingId);
+                    using (var adapter = new MySqlDataAdapter(command))
+                    {
+                        var table = new DataTable();
+                        adapter.Fill(table);
+                        minutesAttachments_grid.DataSource = table;
+                    }
+                }
+            }
+            catch (Exception ex) { MessageBox.Show("تعذر تحميل قائمة المرفقات: " + ex.Message); }
+        }
+
+        private void MinutesAttachments_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            if (minutesAttachments_grid.Columns[e.ColumnIndex] is DataGridViewImageColumn)
+            {
+                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                e.CellStyle.Padding = new Padding(4);
+            }
+        }
+
+        private void MinutesAttachment_Click(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            string action = minutesAttachments_grid.Columns[e.ColumnIndex].Name;
+            if (action != "OpenAttachment" && action != "SaveAttachment" && action != "DeleteAttachment") return;
+            if (Program.role == 4 || Program.role == 9)
+            {
+                MessageBox.Show("You don't have the permission for this action.");
+                return;
+            }
+            try
+            {
+                var row = minutesAttachments_grid.Rows[e.RowIndex].DataBoundItem as DataRowView;
+                if (row == null) return;
+                string stored = Convert.ToString(row["Stored_Name"]);
+                string extension = System.IO.Path.GetExtension(stored).ToLowerInvariant();
+                if (stored != System.IO.Path.GetFileName(stored) || stored.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 ||
+                    (extension != ".pdf" && extension != ".doc" && extension != ".docx"))
+                    throw new InvalidOperationException("اسم المرفق غير صالح.");
+                string path = System.IO.Path.Combine(MinutesAttachmentFolder(), stored);
+                if (action == "DeleteAttachment")
+                {
+                    if (MessageBox.Show("هل تريد حذف المرفق نهائياً؟\n" + Convert.ToString(row["Original_Name"]),
+                        "حذف المرفق", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    var document = new Document();
+                    // Match the attachment screen: remove remote copies before removing metadata.
+                    if (document.Online_Exist(stored))
+                        document.DeleteOnline(Program.OnlineRoot.TrimEnd('/') + "/" + stored);
+                    if (document.Offline_Exist(stored))
+                        document.DeleteOffline(Program.OfflineRoot.TrimEnd('/') + "/" + stored);
+                    using (var connection = new MySqlConnection(Program.ConnectionString))
+                    using (var command = new MySqlCommand("DELETE FROM profession_meeting_attachment WHERE ID=@id AND Meeting_ID=@meeting AND Stored_Name=@stored", connection))
+                    {
+                        command.Parameters.AddWithValue("@id", row["ID"]);
+                        command.Parameters.AddWithValue("@meeting", currentMeetingId);
+                        command.Parameters.AddWithValue("@stored", stored);
+                        connection.Open();
+                        if (command.ExecuteNonQuery() == 1)
+                        {
+                            try { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+                            catch (Exception ex) { MessageBox.Show("تم حذف سجل المرفق، لكن تعذر حذف النسخة المحلية:\n" + path + "\n" + ex.Message); }
+                        }
+                    }
+                    LoadMinutesAttachments();
+                    return;
+                }
+                if (!System.IO.File.Exists(path))
+                {
+                    var document = new Document();
+                    bool offline = document.Offline_Exist(stored);
+                    if (!offline && !document.Online_Exist(stored))
+                        throw new InvalidOperationException("تعذر الوصول للمرفق على السيرفر المحلي أو الأونلاين.");
+                    System.IO.Directory.CreateDirectory(MinutesAttachmentFolder());
+                    string temporaryPath = path + ".download";
+                    try
+                    {
+                        document.CopyToLocal((offline ? Program.OfflineRoot : Program.OnlineRoot).TrimEnd('/') + "/" + stored,
+                            temporaryPath, !offline);
+                        System.IO.File.Move(temporaryPath, path);
+                    }
+                    finally { if (System.IO.File.Exists(temporaryPath)) System.IO.File.Delete(temporaryPath); }
+                }
+                if (action == "OpenAttachment")
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+                else
+                    using (var dialog = new SaveFileDialog { FileName = System.IO.Path.GetFileName(Convert.ToString(row["Original_Name"])), Filter = "Attachment|*" + extension, DefaultExt = extension.TrimStart('.'), OverwritePrompt = true })
+                        if (dialog.ShowDialog(this) == DialogResult.OK)
+                        {
+                            if (string.Equals(System.IO.Path.GetFullPath(dialog.FileName), System.IO.Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) return;
+                            System.IO.File.Copy(path, dialog.FileName, true);
+                        }
+            }
+            catch (Exception ex) { MessageBox.Show(ex.Message); }
         }
 
         private void SaveTextAnswer(MySqlTransaction transaction, int meetingId, string questionNumber, string text)
