@@ -30,66 +30,15 @@ namespace MyWorkApplication.Classes
             , int RejectMsgSender_id
             )
         {
-            query = " START TRANSACTION;";
-            query += "INSERT INTO `checklist`(`Person_ID`" +
-                ", `HasHomeVisit`   , `HVisit_Date`, `HVisit_Time`, `HVisit_Visitor1_ID`, `HVisit_Visitor2_ID`, `HVisit_Note`" +
-                ", `HasProjectVisit`, `PVisit_Date`, `PVisit_Time`, `PVisit_Visitor1_ID`, `PVisit_Visitor2_ID`, `PVisit_Note`" +
-                ", `VisitsReport`" +
-                ", `NeedProTest`, `NeedProTest_Note`" +
-                ", `HasProTest`, `ProTest_Date`, `ProTest_Note`, `ProTest_User_ID`, `ProTest_Result`" +
-                ", `HasProTrain`, `ProTrain_Trainer`, `ProTrain_Place`, `ProTrain_BDate`, `ProTrain_EDate`, `ProTrain_Note`, `ProTrain_Result`" +
-                ", `HasMngTrain`, `MngTrain_Trainer`, `MngTrain_Place`, `MngTrain_Date`, `MngTrain_Result`" +
-                ", `Notes`, `TeamDate`, `CommityDate`" +
-                ", `RejectMsg`, `RejectMsgDate`, `RejectMsgSender_ID`) VALUES (" +
-
-                   Person_ID + "," + isHVisited + ","
-                   + (HVisit_Date == "" ? "null" : "N'" + HVisit_Date + "'") + ","
-                   + "N'" + HVisit_Time + "'," 
-                   + (H_visitor_id1 == -1 ? "null" : H_visitor_id1.ToString()) + "," 
-                   + (H_visitor_id2 == -1 ? "null" : H_visitor_id2.ToString()) + ","
-                   + "N'" + HVisit_Notes + "',"
-                   + isPVisited + ","
-                   + (PVisit_Date == "" ? "null" : "N'" + PVisit_Date + "'") + ","
-                   + "N'" + PVisit_Time + "',"
-                   + (P_visitor_id1 == -1 ? "null" : P_visitor_id1.ToString()) + "," 
-                   + (P_visitor_id2 == -1 ? "null" : P_visitor_id2.ToString()) + ","
-                   + "N'" + PVisit_Notes + "',"
-                   + "N'" + VisitsReport + "',"
-
-                   + "N'" + NeedProTest + "'," + "N'" + NeedProTestNote + "',"
-
-                   + HasProTest + ","
-                   + (ProTest_Date == "" ? "null" : "N'" + ProTest_Date + "'") + ","
-                   + "N'" + ProTest_Note + "',"
-                   + (ProTest_User_ID == -1 ? "null" : ProTest_User_ID.ToString()) + ","
-                   + "N'" + ProTest_Result + "',"
-
-                   + HasProTrain + ","
-                   + "N'" + ProTrain_Trainer + "'," + "N'" + ProTrain_Place + "',"
-                   + (ProTrain_BDate == "" ? "null" : "N'" + ProTrain_BDate + "'") + "," 
-                   + (ProTrain_EDate == "" ? "null" : "N'" + ProTrain_EDate + "'") + ","
-                   + "N'" + ProTrain_Note + "'," + "N'" + ProTrain_Result + "',"
-
-                   + HasMngTrain + ","
-                   + "N'" + MngTrain_Trainer + "'," + "N'" + MngTrain_Place + "',"
-                   + (MngTrain_Date == "" ? "null" : "N'" + MngTrain_Date + "'") + "," 
-                   + "N'" + MngTrain_Result + "',"
-
-                   + "N'" + Notes + "',"
-                   + (Team_Date == "" ? "null" : "N'" + Team_Date + "'")       + "," 
-                   + (Commity_Date == "" ? "null" : "N'" + Commity_Date + "'") + ","
-
-                   + HasRejectMsg + ","
-                   + (RejectMsg_Date == "" ? "null" : "N'" + RejectMsg_Date + "'") + ","
-                   + (RejectMsgSender_id == -1 ? "null" : RejectMsgSender_id.ToString())
-            + ");";
-            query += " COMMIT;";
-            Program.buildConnection();
-            sc = new MySqlCommand(query, Program.MyConn);
-            {
-                sc.ExecuteNonQuery();
-                Program.MyConn.Close();
-            }
+            using (var command = BuildChecklistCommand(false, Person_ID, HVisit_Date, HVisit_Time, HVisit_Notes,
+                isHVisited, PVisit_Date, PVisit_Time, PVisit_Notes, isPVisited,
+                VisitsReport, Team_Date, Commity_Date, Notes, H_visitor_id1,
+                H_visitor_id2, P_visitor_id1, P_visitor_id2, NeedProTest, NeedProTestNote,
+                HasProTest, ProTest_Date, ProTest_Note, ProTest_Result, HasProTrain,
+                ProTrain_Trainer, ProTrain_Place, ProTrain_BDate, ProTrain_EDate, ProTrain_Note,
+                ProTrain_Result, HasMngTrain, MngTrain_Trainer, MngTrain_Place, MngTrain_Date,
+                MngTrain_Result, ProTest_User_ID, HasRejectMsg, RejectMsg_Date, RejectMsgSender_id))
+                ExecuteChecklistCommand(command);
         }
         public void Update_NewChecklist(int Person_ID
                     , string HVisit_Date, string HVisit_Time, string HVisit_Notes, string isHVisited
@@ -97,69 +46,141 @@ namespace MyWorkApplication.Classes
                     , string VisitsReport, string Team_Date, string Commity_Date, string Notes
             , int H_visitor_id1, int H_visitor_id2, int P_visitor_id1, int P_visitor_id2
             , string NeedProTest, string NeedProTestNote
-                     , string HasProTest, string ProTest_Date, string ProTest_Note, string ProTest_Result
-                     , string HasProTrain, string ProTrain_Trainer, string ProTrain_Place
+                     , string HasProTest  , string ProTest_Date, string ProTest_Note, string ProTest_Result
+                     , string HasProTrain , string ProTrain_Trainer, string ProTrain_Place
                      , string ProTrain_BDate, string ProTrain_EDate, string ProTrain_Note, string ProTrain_Result
-                     , string HasMngTrain, string MngTrain_Trainer, string MngTrain_Place, string MngTrain_Date, string MngTrain_Result
+                     , string HasMngTrain , string MngTrain_Trainer, string MngTrain_Place, string MngTrain_Date, string MngTrain_Result
             , int ProTest_User_ID
             , string HasRejectMsg, string RejectMsg_Date
-            , int RejectMsgSender_id)
+            , int RejectMsgSender_id
+            )
         {
-            query = " START TRANSACTION;";
-            query += "UPDATE `checklist` SET " + 
-        "`HasHomeVisit`="       + isHVisited + "," +
-        "`HVisit_Date`="        + (HVisit_Date == "" ? "null"   : "N'" + HVisit_Date +"'")  + "," +
-        "`HVisit_Time`=N'"      + HVisit_Time + "'," +
-        "`HVisit_Visitor1_ID`=" + (H_visitor_id1 == -1 ? "null" : H_visitor_id1.ToString()) + "," +
-        "`HVisit_Visitor2_ID`=" + (H_visitor_id2 == -1 ? "null" : H_visitor_id2.ToString()) + "," +
-        "`HVisit_Note`=N'"      + HVisit_Notes + "'," +
+            using (var command = BuildChecklistCommand(true, Person_ID, HVisit_Date, HVisit_Time, HVisit_Notes,
+                isHVisited, PVisit_Date, PVisit_Time, PVisit_Notes, isPVisited,
+                VisitsReport, Team_Date, Commity_Date, Notes, H_visitor_id1,
+                H_visitor_id2, P_visitor_id1, P_visitor_id2, NeedProTest, NeedProTestNote,
+                HasProTest, ProTest_Date, ProTest_Note, ProTest_Result, HasProTrain,
+                ProTrain_Trainer, ProTrain_Place, ProTrain_BDate, ProTrain_EDate, ProTrain_Note,
+                ProTrain_Result, HasMngTrain, MngTrain_Trainer, MngTrain_Place, MngTrain_Date,
+                MngTrain_Result, ProTest_User_ID, HasRejectMsg, RejectMsg_Date, RejectMsgSender_id))
+                ExecuteChecklistCommand(command);
+        }
 
-        "`HasProjectVisit`="    + isPVisited + "," +
-        "`PVisit_Date`="        + (PVisit_Date == "" ? "null" : "N'" + PVisit_Date + "'") + "," +
-        "`PVisit_Time`=N'"      + PVisit_Time + "'," +
-        "`PVisit_Visitor1_ID`=" + (P_visitor_id1 == -1 ? "null" : P_visitor_id1.ToString()) + "," +
-        "`PVisit_Visitor2_ID`=" + (P_visitor_id2 == -1 ? "null" : P_visitor_id2.ToString()) + "," +
-        "`PVisit_Note`=N'"      + PVisit_Notes + "'," +
+        // Keep user-entered text separate from SQL, including quotes and backslashes.
+        private static MySqlCommand BuildChecklistCommand(bool update, int Person_ID
+                    , string HVisit_Date, string HVisit_Time, string HVisit_Notes, string isHVisited
+                    , string PVisit_Date, string PVisit_Time, string PVisit_Notes, string isPVisited
+                    , string VisitsReport, string Team_Date, string Commity_Date, string Notes
+            , int H_visitor_id1, int H_visitor_id2, int P_visitor_id1, int P_visitor_id2
+            , string NeedProTest, string NeedProTestNote
+                     , string HasProTest  , string ProTest_Date, string ProTest_Note, string ProTest_Result
+                     , string HasProTrain , string ProTrain_Trainer, string ProTrain_Place
+                     , string ProTrain_BDate, string ProTrain_EDate, string ProTrain_Note, string ProTrain_Result
+                     , string HasMngTrain , string MngTrain_Trainer, string MngTrain_Place, string MngTrain_Date, string MngTrain_Result
+            , int ProTest_User_ID
+            , string HasRejectMsg, string RejectMsg_Date
+            , int RejectMsgSender_id
+            )
+        {
+            var command = new MySqlCommand(update
+                ? @"UPDATE `checklist` SET `HasHomeVisit` = @isHVisited,
+                    `HVisit_Date` = @HVisit_Date,
+                    `HVisit_Time` = @HVisit_Time,
+                    `HVisit_Visitor1_ID` = @H_visitor_id1,
+                    `HVisit_Visitor2_ID` = @H_visitor_id2,
+                    `HVisit_Note` = @HVisit_Notes,
+                    `HasProjectVisit` = @isPVisited,
+                    `PVisit_Date` = @PVisit_Date,
+                    `PVisit_Time` = @PVisit_Time,
+                    `PVisit_Visitor1_ID` = @P_visitor_id1,
+                    `PVisit_Visitor2_ID` = @P_visitor_id2,
+                    `PVisit_Note` = @PVisit_Notes,
+                    `VisitsReport` = @VisitsReport,
+                    `NeedProTest` = @NeedProTest,
+                    `NeedProTest_Note` = @NeedProTestNote,
+                    `HasProTest` = @HasProTest,
+                    `ProTest_Date` = @ProTest_Date,
+                    `ProTest_Note` = @ProTest_Note,
+                    `ProTest_User_ID` = @ProTest_User_ID,
+                    `ProTest_Result` = @ProTest_Result,
+                    `HasProTrain` = @HasProTrain,
+                    `ProTrain_Trainer` = @ProTrain_Trainer,
+                    `ProTrain_Place` = @ProTrain_Place,
+                    `ProTrain_BDate` = @ProTrain_BDate,
+                    `ProTrain_EDate` = @ProTrain_EDate,
+                    `ProTrain_Note` = @ProTrain_Note,
+                    `ProTrain_Result` = @ProTrain_Result,
+                    `HasMngTrain` = @HasMngTrain,
+                    `MngTrain_Trainer` = @MngTrain_Trainer,
+                    `MngTrain_Place` = @MngTrain_Place,
+                    `MngTrain_Date` = @MngTrain_Date,
+                    `MngTrain_Result` = @MngTrain_Result,
+                    `Notes` = @Notes,
+                    `TeamDate` = @Team_Date,
+                    `CommityDate` = @Commity_Date,
+                    `RejectMsg` = @HasRejectMsg,
+                    `RejectMsgDate` = @RejectMsg_Date,
+                    `RejectMsgSender_ID` = @RejectMsgSender_id WHERE `Person_ID` = @Person_ID;"
+                : @"INSERT INTO `checklist` (`Person_ID`, `HasHomeVisit`, `HVisit_Date`, `HVisit_Time`, `HVisit_Visitor1_ID`, `HVisit_Visitor2_ID`, `HVisit_Note`, `HasProjectVisit`, `PVisit_Date`, `PVisit_Time`, `PVisit_Visitor1_ID`, `PVisit_Visitor2_ID`, `PVisit_Note`, `VisitsReport`, `NeedProTest`, `NeedProTest_Note`, `HasProTest`, `ProTest_Date`, `ProTest_Note`, `ProTest_User_ID`, `ProTest_Result`, `HasProTrain`, `ProTrain_Trainer`, `ProTrain_Place`, `ProTrain_BDate`, `ProTrain_EDate`, `ProTrain_Note`, `ProTrain_Result`, `HasMngTrain`, `MngTrain_Trainer`, `MngTrain_Place`, `MngTrain_Date`, `MngTrain_Result`, `Notes`, `TeamDate`, `CommityDate`, `RejectMsg`, `RejectMsgDate`, `RejectMsgSender_ID`) VALUES (@Person_ID, @isHVisited, @HVisit_Date, @HVisit_Time, @H_visitor_id1, @H_visitor_id2, @HVisit_Notes, @isPVisited, @PVisit_Date, @PVisit_Time, @P_visitor_id1, @P_visitor_id2, @PVisit_Notes, @VisitsReport, @NeedProTest, @NeedProTestNote, @HasProTest, @ProTest_Date, @ProTest_Note, @ProTest_User_ID, @ProTest_Result, @HasProTrain, @ProTrain_Trainer, @ProTrain_Place, @ProTrain_BDate, @ProTrain_EDate, @ProTrain_Note, @ProTrain_Result, @HasMngTrain, @MngTrain_Trainer, @MngTrain_Place, @MngTrain_Date, @MngTrain_Result, @Notes, @Team_Date, @Commity_Date, @HasRejectMsg, @RejectMsg_Date, @RejectMsgSender_id);");
+            command.Parameters.AddWithValue("@Person_ID", Person_ID);
+            command.Parameters.AddWithValue("@isHVisited", (isHVisited ?? string.Empty));
+            command.Parameters.AddWithValue("@HVisit_Date", (string.IsNullOrEmpty(HVisit_Date) ? (object)DBNull.Value : HVisit_Date));
+            command.Parameters.AddWithValue("@HVisit_Time", (HVisit_Time ?? string.Empty));
+            command.Parameters.AddWithValue("@H_visitor_id1", (H_visitor_id1 == -1 ? (object)DBNull.Value : H_visitor_id1));
+            command.Parameters.AddWithValue("@H_visitor_id2", (H_visitor_id2 == -1 ? (object)DBNull.Value : H_visitor_id2));
+            command.Parameters.AddWithValue("@HVisit_Notes", (HVisit_Notes ?? string.Empty));
+            command.Parameters.AddWithValue("@isPVisited", (isPVisited ?? string.Empty));
+            command.Parameters.AddWithValue("@PVisit_Date", (string.IsNullOrEmpty(PVisit_Date) ? (object)DBNull.Value : PVisit_Date));
+            command.Parameters.AddWithValue("@PVisit_Time", (PVisit_Time ?? string.Empty));
+            command.Parameters.AddWithValue("@P_visitor_id1", (P_visitor_id1 == -1 ? (object)DBNull.Value : P_visitor_id1));
+            command.Parameters.AddWithValue("@P_visitor_id2", (P_visitor_id2 == -1 ? (object)DBNull.Value : P_visitor_id2));
+            command.Parameters.AddWithValue("@PVisit_Notes", (PVisit_Notes ?? string.Empty));
+            command.Parameters.AddWithValue("@VisitsReport", (VisitsReport ?? string.Empty));
+            command.Parameters.AddWithValue("@NeedProTest", (NeedProTest ?? string.Empty));
+            command.Parameters.AddWithValue("@NeedProTestNote", (NeedProTestNote ?? string.Empty));
+            command.Parameters.AddWithValue("@HasProTest", (HasProTest ?? string.Empty));
+            command.Parameters.AddWithValue("@ProTest_Date", (string.IsNullOrEmpty(ProTest_Date) ? (object)DBNull.Value : ProTest_Date));
+            command.Parameters.AddWithValue("@ProTest_Note", (ProTest_Note ?? string.Empty));
+            command.Parameters.AddWithValue("@ProTest_User_ID", (ProTest_User_ID == -1 ? (object)DBNull.Value : ProTest_User_ID));
+            command.Parameters.AddWithValue("@ProTest_Result", (ProTest_Result ?? string.Empty));
+            command.Parameters.AddWithValue("@HasProTrain", (HasProTrain ?? string.Empty));
+            command.Parameters.AddWithValue("@ProTrain_Trainer", (ProTrain_Trainer ?? string.Empty));
+            command.Parameters.AddWithValue("@ProTrain_Place", (ProTrain_Place ?? string.Empty));
+            command.Parameters.AddWithValue("@ProTrain_BDate", (string.IsNullOrEmpty(ProTrain_BDate) ? (object)DBNull.Value : ProTrain_BDate));
+            command.Parameters.AddWithValue("@ProTrain_EDate", (string.IsNullOrEmpty(ProTrain_EDate) ? (object)DBNull.Value : ProTrain_EDate));
+            command.Parameters.AddWithValue("@ProTrain_Note", (ProTrain_Note ?? string.Empty));
+            command.Parameters.AddWithValue("@ProTrain_Result", (ProTrain_Result ?? string.Empty));
+            command.Parameters.AddWithValue("@HasMngTrain", (HasMngTrain ?? string.Empty));
+            command.Parameters.AddWithValue("@MngTrain_Trainer", (MngTrain_Trainer ?? string.Empty));
+            command.Parameters.AddWithValue("@MngTrain_Place", (MngTrain_Place ?? string.Empty));
+            command.Parameters.AddWithValue("@MngTrain_Date", (string.IsNullOrEmpty(MngTrain_Date) ? (object)DBNull.Value : MngTrain_Date));
+            command.Parameters.AddWithValue("@MngTrain_Result", (MngTrain_Result ?? string.Empty));
+            command.Parameters.AddWithValue("@Notes", (Notes ?? string.Empty));
+            command.Parameters.AddWithValue("@Team_Date", (string.IsNullOrEmpty(Team_Date) ? (object)DBNull.Value : Team_Date));
+            command.Parameters.AddWithValue("@Commity_Date", (string.IsNullOrEmpty(Commity_Date) ? (object)DBNull.Value : Commity_Date));
+            command.Parameters.AddWithValue("@HasRejectMsg", (HasRejectMsg ?? string.Empty));
+            command.Parameters.AddWithValue("@RejectMsg_Date", (string.IsNullOrEmpty(RejectMsg_Date) ? (object)DBNull.Value : RejectMsg_Date));
+            command.Parameters.AddWithValue("@RejectMsgSender_id", (RejectMsgSender_id == -1 ? (object)DBNull.Value : RejectMsgSender_id));
+            return command;
+        }
 
-        "`VisitsReport`=N'"     + VisitsReport + "'," +
-
-        "`NeedProTest`=N'"      + NeedProTest + "'," +
-        "`NeedProTest_Note`=N'" + NeedProTestNote + "'," +
-
-        "`HasProTest`="         + HasProTest + "," +
-        "`ProTest_Date`="       + (ProTest_Date == "" ? "null" : "N'" + ProTest_Date + "'") + "," +
-        "`ProTest_Note`=N'"     + ProTest_Note + "'," +
-        "`ProTest_User_ID`="    + (ProTest_User_ID == -1 ? "null" : ProTest_User_ID.ToString()) + "," +
-        "`ProTest_Result`=N'"   + ProTest_Result + "'," +
-
-        "`HasProTrain`="        + HasProTrain + "," +
-        "`ProTrain_Trainer`=N'" + ProTrain_Trainer + "'," +
-        "`ProTrain_Place`=N'"   + ProTrain_Place + "'," +
-        "`ProTrain_BDate`="     + (ProTrain_BDate == "" ? "null" : "N'" + ProTrain_BDate + "'")  + "," +
-        "`ProTrain_EDate`="     + (ProTrain_EDate == "" ? "null" : "N'" + ProTrain_EDate + "'")  + "," +
-        "`ProTrain_Note`=N'"    + ProTrain_Note + "'," +
-        "`ProTrain_Result`=N'"  + ProTrain_Result + "'," +
-
-        "`HasMngTrain`="        + HasMngTrain + "," +
-        "`MngTrain_Trainer`=N'" + MngTrain_Trainer + "'," +
-        "`MngTrain_Place`=N'"   + MngTrain_Place + "'," +
-        "`MngTrain_Date`="      + (MngTrain_Date == "" ? "null" : "N'" + MngTrain_Date + "'") + "," +
-        "`MngTrain_Result`=N'"  + MngTrain_Result + "'," +
-
-        "`Notes`=N'"            + Notes + "'," +
-        "`TeamDate`="           + (Team_Date == "" ? "null" : "N'" + Team_Date + "'")       + "," +
-        "`CommityDate`="        + (Commity_Date == "" ? "null" : "N'" + Commity_Date + "'") + "," +
-
-        "`RejectMsg`="          + HasRejectMsg + "," +
-        "`RejectMsgDate`="      + (RejectMsg_Date == "" ? "null" : "N'" + RejectMsg_Date + "'") + "," +
-        "`RejectMsgSender_ID`=" + (RejectMsgSender_id == -1 ? "null" : RejectMsgSender_id.ToString())  +
-
-            " WHERE `Person_ID`= " + Person_ID + ";";
-            query += " COMMIT;";
+        private static long ExecuteChecklistCommand(MySqlCommand command)
+        {
             Program.buildConnection();
-            sc = new MySqlCommand(query, Program.MyConn);
+            try
             {
-                sc.ExecuteNonQuery();
+                command.Connection = Program.MyConn;
+                using (var transaction = Program.MyConn.BeginTransaction())
+                {
+                    command.Transaction = transaction;
+                    command.ExecuteNonQuery();
+                    long insertedId = command.LastInsertedId;
+                    transaction.Commit();
+                    return insertedId;
+                }
+            }
+            finally
+            {
                 Program.MyConn.Close();
             }
         }
@@ -179,45 +200,39 @@ namespace MyWorkApplication.Classes
         public int Insert_Checklist_Members(int Person_ID
             , int Member_ID, int Opinion, string Notes, string NameNotes, string RoleNotes, string Location)
         {
-            query = " START TRANSACTION;";
-            query += "INSERT INTO `person_checklistmembers`(`Member_ID`, `Opinion`, `Notes`, `NameNotes`, `RoleNotes`, `Location` ,`created_at`,`Person_ID`) values("
-                + Member_ID + "," + Opinion + ",N'"
-                + Notes + "',N'" + NameNotes + "',N'" + RoleNotes + "',N'" + Location + "','" 
-                + DateTime.Now.ToString("yyyy-MM-dd hh:mm:ss") + "'," 
-                + Person_ID + ");";
-            query += " SET @row_id = Last_Insert_ID();";
-            query += " SELECT @row_id;";
-            query += " COMMIT;";
-
-            int id = -1;
-            Program.buildConnection();
-            sc = new MySqlCommand(query, Program.MyConn);
-            {
-                id = int.Parse(sc.ExecuteScalar().ToString());
-                Program.MyConn.Close();
-            }
-            return id;
+            using (var command = BuildChecklistMemberCommand(false, Person_ID, Member_ID, Opinion,
+                Notes, NameNotes, RoleNotes, Location))
+                return checked((int)ExecuteChecklistCommand(command));
         }
+
         public void Update_Checklist_Members(int Row_ID
             , int Member_ID, int Opinion, string Notes, string NameNotes, string RoleNotes)
         {
-            query = " START TRANSACTION;";
-            query += "Update `person_checklistmembers` set " +
-                " `Member_ID` = " + Member_ID +
-                ", `Opinion` = " + Opinion +
-                ", `Notes` = '" + Notes + "' " +
-                ", `NameNotes` = '" + NameNotes + "' " +
-                ", `RoleNotes` = '" + RoleNotes + "' " +
-                ", `created_at` = '" + DateTime.Now.ToString("yyyy-MM-dd hh:mm:ss") + "' " +
-            " where ID = " + Row_ID + ";";
-            query += " COMMIT;";
+            using (var command = BuildChecklistMemberCommand(true, Row_ID, Member_ID, Opinion,
+                Notes, NameNotes, RoleNotes, null))
+                ExecuteChecklistCommand(command);
+        }
 
-            Program.buildConnection();
-            using (MySqlCommand sc = new MySqlCommand(query, Program.MyConn))
-            {
-                sc.ExecuteNonQuery();
-                Program.MyConn.Close();
-            }
+        private static MySqlCommand BuildChecklistMemberCommand(bool update, int id,
+            int memberId, int opinion, string notes, string nameNotes, string roleNotes, string location)
+        {
+            var command = new MySqlCommand(update
+                ? @"UPDATE `person_checklistmembers` SET `Member_ID` = @Member_ID, `Opinion` = @Opinion,
+                    `Notes` = @Notes, `NameNotes` = @NameNotes, `RoleNotes` = @RoleNotes,
+                    `created_at` = @CreatedAt WHERE `ID` = @ID;"
+                : @"INSERT INTO `person_checklistmembers`
+                    (`Member_ID`, `Opinion`, `Notes`, `NameNotes`, `RoleNotes`, `Location`, `created_at`, `Person_ID`)
+                    VALUES (@Member_ID, @Opinion, @Notes, @NameNotes, @RoleNotes, @Location, @CreatedAt, @ID);");
+            command.Parameters.AddWithValue("@ID", id);
+            command.Parameters.AddWithValue("@Member_ID", memberId);
+            command.Parameters.AddWithValue("@Opinion", opinion);
+            command.Parameters.AddWithValue("@Notes", notes ?? string.Empty);
+            command.Parameters.AddWithValue("@NameNotes", nameNotes ?? string.Empty);
+            command.Parameters.AddWithValue("@RoleNotes", roleNotes ?? string.Empty);
+            command.Parameters.AddWithValue("@CreatedAt", DateTime.Now);
+            if (!update)
+                command.Parameters.AddWithValue("@Location", location ?? string.Empty);
+            return command;
         }
         public void Delete_Checklist_Members(int Row_ID)
         {

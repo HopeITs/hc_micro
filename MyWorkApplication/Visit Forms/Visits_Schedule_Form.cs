@@ -109,6 +109,26 @@ namespace MyWorkApplication
             try
             {
                 var dt = noti.Select_VisitNotifications(month, year, V_Kind, V_number, Street, Type, Seen);
+                DataTable areas = Street_comboBox.DataSource as DataTable;
+                if (areas != null)
+                {
+                    bool previousMode = user_mode;
+                    int selectedArea = Street_comboBox.SelectedIndex;
+                    user_mode = false;
+                    try
+                    {
+                        var names = new System.Collections.Generic.HashSet<string>(
+                            areas.Rows.Cast<DataRow>().Select(row => row["Name"].ToString()), StringComparer.Ordinal);
+                        foreach (DataRow row in dt.Rows)
+                        {
+                            string area = row["منطقة المشروع"].ToString();
+                            if (area.Length > 0 && names.Add(area)) areas.Rows.Add(DBNull.Value, area);
+                        }
+                        if (Street_comboBox.SelectedIndex != selectedArea)
+                            Street_comboBox.SelectedIndex = selectedArea;
+                    }
+                    finally { user_mode = previousMode; }
+                }
                 MP_dataGridView.ColumnHeadersVisible = false;
                 MP_dataGridView.DataSource = null;
                 MP_dataGridView.Columns.Clear();
@@ -951,7 +971,7 @@ namespace MyWorkApplication
                     // Check Street //
                     if (Street_comboBox.Text == "")
                         Street = "";
-                    else Street = Street_comboBox.SelectedValue.ToString();
+                    else Street = Street_comboBox.Text;
 
                     // Check Type //
                     if (Type_comboBox.Text == "")

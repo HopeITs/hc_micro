@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using Newtonsoft.Json.Linq;
 using System.Text.RegularExpressions;
 
 namespace MyWorkApplication.Classes
@@ -53,6 +54,69 @@ AND s.Kobo_Is_Deleted=0 AND s.Sync_Status IN ('local_inserted','local_updated'))
             DataTable schedule = KoboMonitoringImporter.Query(c,null,@"SELECT MicroProject_ID,Body,Date FROM user_notification
 WHERE Pay_ID=-21 AND User_ID IS NULL AND Date IS NOT NULL");
             PopulateStatesFromData(visits,schedule,notifications);
+            if (kobo && notifications.Columns.Contains("منطقة المشروع") && notifications.Rows.Count > 0)
+                PopulateProjectAreas(c, notifications);
+        }
+
+        private static void PopulateProjectAreas(MySqlConnection c, DataTable notifications)
+        {
+            HashSet<int> projects = new HashSet<int>();
+            foreach (DataRow row in notifications.Rows)
+                if (!row.IsNull("رقم المشروع")) projects.Add(Convert.ToInt32(row["رقم المشروع"]));
+            if (projects.Count == 0) return;
+            string ids = string.Join(",", projects);
+            DataTable sources = KoboMonitoringImporter.Query(c, null, @"SELECT Project,Kobo_Form_ID,Raw_JSON FROM (
+SELECT o.MicroProject_ID Project,o.Date VisitDate,s.ID,s.Kobo_Form_ID,s.Raw_JSON
+FROM visit o JOIN kobo_submission s ON s.Local_Table_Name='visit' AND s.Local_Record_ID=o.ID
+WHERE o.MicroProject_ID IN (" + ids + @") AND s.Kobo_Is_Deleted=0 AND s.Sync_Status IN ('local_inserted','local_updated')
+UNION ALL
+SELECT r.MicroProject_ID,r.Visit_Date,s.ID,s.Kobo_Form_ID,s.Raw_JSON
+FROM kobo_monitoring_record r JOIN kobo_submission s ON s.ID=r.Submission_ID
+WHERE r.MicroProject_ID IN (" + ids + @") AND s.Kobo_Is_Deleted=0 AND s.Sync_Status IN ('local_inserted','local_updated')
+AND ((s.Local_Table_Name='kobo_monitoring_record' AND s.Local_Record_ID=r.Submission_ID)
+OR (s.Local_Table_Name='mevisit' AND s.Local_Record_ID=r.Legacy_Visit_ID
+AND EXISTS(SELECT 1 FROM mevisit v WHERE v.ID=r.Legacy_Visit_ID AND v.Person_ID=r.Person_ID
+AND v.Date=r.Visit_Date AND v.Number=r.Visit_Number AND v.Kind=r.Visit_Kind)))
+) sources ORDER BY VisitDate DESC, ID DESC");
+            Dictionary<int,string> areas = new Dictionary<int,string>();
+            foreach (DataRow source in sources.Rows)
+            {
+                int project = Convert.ToInt32(source["Project"]);
+                if (areas.ContainsKey(project)) continue;
+                string area = ProjectArea(source["Kobo_Form_ID"].ToString(), source["Raw_JSON"].ToString());
+                if (area.Length > 0) areas.Add(project, area);
+            }
+            foreach (DataRow row in notifications.Rows)
+            {
+                string area;
+                if (!row.IsNull("رقم المشروع") && areas.TryGetValue(Convert.ToInt32(row["رقم المشروع"]), out area))
+                    row["منطقة المشروع"] = area;
+            }
+        }
+
+        public static string ProjectArea(string uid, string raw)
+        {
+            JObject definition = KoboVisitResults.Definition(uid);
+            if (definition == null) return "";
+            JObject data = null;
+            foreach (JObject field in definition["fields"])
+            {
+                string label = ((string)field["label"] ?? "").Trim();
+                string path = (string)field["path"];
+                if (path == null || !(label == "عنوان" || label == "العنوان" ||
+                    label.StartsWith("العنوان -", StringComparison.Ordinal) || label.StartsWith("عنوان-", StringComparison.Ordinal))) continue;
+                if (data == null)
+                {
+                    try { data = KoboMonitoringImporter.ParseSubmission(raw); }
+                    catch (Newtonsoft.Json.JsonException) { return ""; }
+                }
+                string value = KoboVisitorMapping.GetValue(data, path).Trim();
+                if (value.Length == 0) continue;
+                foreach (JObject choice in field["choices"])
+                    if ((string)choice["code"] == value) return ((string)choice["label"] ?? "").Trim();
+                if (!((string)field["type"] ?? "").StartsWith("select_", StringComparison.Ordinal)) return value;
+            }
+            return "";
         }
 
         public static void PopulateStatesFromData(DataTable visits,DataTable schedule,DataTable notifications)

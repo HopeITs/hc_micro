@@ -209,7 +209,7 @@ namespace MyWorkApplication.Classes
             }
         }
 
-        public DataTable Select_VisitNotifications(string month, string year, string V_Kind, string V_number, string Street_ID, string Type_ID, string seen)
+        public DataTable Select_VisitNotifications(string month, string year, string V_Kind, string V_number, string projectArea, string Type_ID, string seen)
         { 
             var q = @"select user_notification.`ID` as 'ID' 
  , user_notification.`MicroProject_ID` as 'رقم المشروع' 
@@ -253,7 +253,6 @@ namespace MyWorkApplication.Classes
             if (V_Kind != "")    condition += " and (Body like '%-" + V_Kind + "' OR Body like '%-" + V_Kind + " (Solar)')";
             if (V_number == "M4") condition += " and (Body like 'Visit M4-%' OR Body like 'Visit MFinal-%')";
             else if (V_number != "") condition += " and Body like 'Visit " + V_number + "-%'";
-            if (Street_ID != "") condition += " and w_street.ID = " + Street_ID + " ";
             if (Type_ID != "")   condition += " and MP_Type_ID = " + Type_ID + " ";
             if (seen != "")      condition += " and Seen = " + seen;
             
@@ -266,6 +265,10 @@ namespace MyWorkApplication.Classes
                 connection.Open();
                 DataTable dt=new DataTable();da.Fill(dt);
                 if(dt.Columns.Contains("حالة الزيارة")) KoboVisitCompletion.PopulateStates(connection,dt);
+                if (!string.IsNullOrEmpty(projectArea))
+                    for (int i = dt.Rows.Count - 1; i >= 0; i--)
+                        if (!string.Equals(dt.Rows[i]["منطقة المشروع"].ToString(), projectArea, StringComparison.Ordinal))
+                            dt.Rows.RemoveAt(i);
                 return dt;
             }
         }
