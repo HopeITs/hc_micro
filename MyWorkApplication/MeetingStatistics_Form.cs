@@ -1,5 +1,8 @@
 using ClosedXML.Excel;
-using MySql.Data.MySqlClient;
+using MyWorkApplication.Classes;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using System;
 using System.Data;
 using System.Linq;
@@ -17,12 +20,15 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
 /*career-filter*/";
         private sealed class CareerChoice
         {
-            public int Id { get; set; }
             public string Name { get; set; }
             public override string ToString() { return Name; }
         }
         private string[] context;
-        private int[] appliedCareerIds;
+        private string[] appliedCareers, appliedCities, permittedCities;
+        private string reportConnection, appliedCoverage;
+        private readonly CityReportingService reporting = new CityReportingService();
+        private readonly CancellationTokenSource reportLifetime = new CancellationTokenSource();
+        private bool reportBusy;
         private DateTime? appliedStart, appliedEnd;
         private PresentationControls.ListSelectionWrapper<CareerChoice> professionChoices;
         private DataTable exportDistribution;
@@ -39,33 +45,42 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
         public MeetingStatistics_Form()
         {
             InitializeComponent();
+            Disposed += (sender, e) => reportLifetime.Cancel();
             for (int i = 0; i < Questions.Length; i++)
                 question.Items.Add(i == 18 ? Questions[i] : (i + 1) + ". " + Questions[i]);
             question.SelectedIndex = 0;
         }
 
-        private void LoadFilters(object sender, EventArgs e)
+        private async void LoadFilters(object sender, EventArgs e)
         {
+            reportConnection = Program.ConnectionString;
+            permittedCities = CityReportingService.PermittedCities(Program.User_In_Database);
+            cities.InitializeCities(permittedCities, Program.selected_database);
+            SetBusy(true);
             try
             {
-                using (var connection = new MySqlConnection(Program.ConnectionString))
-                using (var adapter = new MySqlDataAdapter("SELECT ID, TRIM(Name) AS Name FROM career WHERE TRIM(Name) NOT IN ('','-') ORDER BY Name", connection))
-                {
-                    var careers = new DataTable();
-                    adapter.Fill(careers);
-                    var choices = new System.Collections.Generic.List<CareerChoice>();
-                    foreach (DataRow row in careers.Rows)
-                    {
-                        string name = Convert.ToString(row["Name"]);
-                        if (!name.Any(char.IsLetterOrDigit)) continue;
-                        choices.Add(new CareerChoice { Id = Convert.ToInt32(row["ID"]), Name = name });
-                    }
-                    BindCareers(choices.ToArray());
-                }
+                var lookup = await reporting.QueryAsync(reportConnection, permittedCities, permittedCities,
+                    "SELECT DISTINCT TRIM(Name) AS Name FROM career WHERE TRIM(Name) NOT IN ('','-')",
+                    new Dictionary<string, object>(), reportLifetime.Token);
+                if (IsDisposed) return;
+                BindCareers(lookup.Cities.Values.SelectMany(data => data.Tables[0].AsEnumerable())
+                    .Select(row => Convert.ToString(row["Name"]))
+                    .Where(name => name.Any(char.IsLetterOrDigit))
+                    .Distinct(StringComparer.Ordinal).OrderBy(name => name)
+                    .Select(name => new CareerChoice { Name = name }).ToArray());
                 professionFiltersLoaded = true;
-                ApplyFilters(sender, e);
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message); }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) { if (!IsDisposed) status.Text = ex.Message; return; }
+            finally { if (!IsDisposed) SetBusy(false); }
+            ApplyFilters(sender, e);
+        }
+
+        private void SetBusy(bool busy)
+        {
+            reportBusy = busy;
+            filters.Enabled = apply.Enabled = !busy;
+            if (busy) export.Enabled = false;
         }
 
         private void QuestionChanged(object sender, EventArgs e)
@@ -90,8 +105,9 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
             career.FilterProfessions(professionSearch.Text);
         }
 
-        private void ApplyFilters(object sender, EventArgs e)
+        private async void ApplyFilters(object sender, EventArgs e)
         {
+            if (!professionFiltersLoaded || reportBusy) return;
             export.Enabled = false;
             chart.Series.Clear();
             details.DataSource = null;
@@ -102,6 +118,14 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
                 status.Text = "تاريخ البداية بعد تاريخ النهاية";
                 return;
             }
+            var selectedCities = cities.SelectedCities;
+            if (selectedCities.Length == 0)
+            {
+                status.Text = "Select at least one city.";
+                return;
+            }
+            SetBusy(true);
+            status.Text = "Loading report...";
             try
             {
                 int number = question.SelectedIndex + 1;
@@ -111,18 +135,27 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
                 DateTime? end = to.Checked ? (DateTime?)to.Value.Date : null;
                 var choices = SelectedCareers();
                 string appliedCareers = choices.Length == 0 ? "كل المهن" : string.Join("، ", choices.Select(choice => choice.Name));
-                var careerIds = choices.Select(choice => choice.Id).ToArray();
-                var report = ReadReport(Program.ConnectionString, number, careerIds, start, end);
+                var careerNames = choices.Select(choice => choice.Name).ToArray();
+                var cityReport = await ReadReportAsync(number, careerNames, selectedCities, start, end);
+                if (IsDisposed) return;
+                if (cityReport.Cities.Count == 0)
+                {
+                    status.Text = cityReport.Coverage;
+                    return;
+                }
+                var report = CombineReports(cityReport);
                 var distribution = report.Tables[1];
                 long denominator = AddReportShares(distribution, participation);
                 string measure = checkbox ? "حصة الاختيارات" : "حصة الإجابات المسجلة";
-                int meetings = Convert.ToInt32(report.Tables[0].Rows[0][0]);
-                status.Text = appliedCareers + " | اللقاءات المطابقة: " + meetings + " | " +
+                long meetings = Convert.ToInt64(report.Tables[0].Rows[0][0]);
+                status.Text = cityReport.Coverage + " | " + appliedCareers + " | اللقاءات المطابقة: " + meetings + " | " +
                     (participation ? "عدد المشاركين حسب السؤال" : denominator > 0 ? measure :
                     report.Tables[2].Rows.Count > 0 ? "تفاصيل الإجابات (بدون نسبة)" : "لا توجد إجابات");
                 context = new[] { question.Text, appliedCareers, start?.ToString("yyyy-MM-dd") ?? "",
                     end?.ToString("yyyy-MM-dd") ?? "" };
-                appliedCareerIds = careerIds;
+                this.appliedCareers = careerNames;
+                appliedCities = selectedCities;
+                appliedCoverage = cityReport.Coverage;
                 appliedStart = start;
                 appliedEnd = end;
                 exportDistribution = null;
@@ -140,7 +173,9 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
                 }
                 export.Enabled = true;
             }
-            catch (Exception ex) { MessageBox.Show(ex.Message); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { if (!IsDisposed) status.Text = ex.Message; }
+            finally { if (!IsDisposed) SetBusy(false); }
         }
 
         private CareerChoice[] SelectedCareers()
@@ -221,7 +256,7 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
             return units.Select(value => value / 100m).ToArray();
         }
 
-        internal static DataSet ReadReport(string connectionString, int number, int[] careerIds, DateTime? start, DateTime? end)
+        private Task<CityReportResult> ReadReportAsync(int number, string[] careerNames, string[] selectedCities, DateTime? start, DateTime? end)
         {
             bool checkbox = number == 4 || number == 9;
             bool numeric = new[] { 1, 2, 3, 7, 11, 13, 17 }.Contains(number);
@@ -278,24 +313,56 @@ WHERE q.Number=@number ORDER BY o.Sort_Order,o.ID";
                 "SELECT m.ID AS `رقم اللقاء`, m.MeetingDate AS `التاريخ`, " + fields[1] + " AS `التفاصيل` FROM " +
                 fields[0] + " JOIN profession_meeting m ON m.ID=a.Meeting_ID WHERE " + Scope + " AND " + fields[2] +
                 " ORDER BY m.MeetingDate,m.ID";
-            var ids = careerIds.Where(id => id > 0).Distinct().ToArray();
-            var careerParameters = ids.Select((id, index) => "@career" + index).ToArray();
-            string careerFilter = ids.Length == 0 ? "" : "AND EXISTS (SELECT 1 FROM profession_meeting_career mc " +
-                "WHERE mc.Meeting_ID=m.ID AND mc.Career_ID IN (" + string.Join(",", careerParameters) + "))";
+            var parameters = new Dictionary<string, object>
+            {
+                ["@number"] = number.ToString(),
+                ["@from"] = (object)start ?? DBNull.Value,
+                ["@to"] = (object)end ?? DBNull.Value
+            };
+            var careerParameters = careerNames.Select((name, index) => "@career" + index).ToArray();
+            for (int i = 0; i < careerNames.Length; i++) parameters[careerParameters[i]] = careerNames[i];
+            string careerFilter = careerNames.Length == 0 ? "" : "AND EXISTS (SELECT 1 FROM profession_meeting_career mc " +
+                "JOIN career c ON c.ID=mc.Career_ID WHERE mc.Meeting_ID=m.ID AND TRIM(c.Name) IN (" +
+                string.Join(",", careerParameters) + "))";
             string sql = ("SELECT COUNT(*) FROM profession_meeting m WHERE " + Scope + ";" + distribution + ";" + detailQuery + ";")
                 .Replace("/*career-filter*/", careerFilter);
-            using (var connection = new MySqlConnection(connectionString))
-            using (var command = new MySqlCommand(sql, connection))
-            using (var adapter = new MySqlDataAdapter(command))
+            return reporting.QueryAsync(reportConnection, permittedCities, selectedCities, sql, parameters, reportLifetime.Token);
+        }
+
+        internal static DataSet CombineReports(CityReportResult report)
+        {
+            var first = report.Cities.Values.First();
+            var totals = first.Tables[0].Clone();
+            var distribution = first.Tables[1].Clone();
+            distribution.Columns[1].DataType = typeof(long);
+            var detail = first.Tables[2].Clone();
+            bool includeCity = report.RequestedCities.Length > 1;
+            if (includeCity) detail.Columns.Add("City", typeof(string));
+            long meetings = 0;
+            var counts = new Dictionary<string, DataRow>(StringComparer.Ordinal);
+            foreach (var city in report.Cities)
             {
-                command.Parameters.AddWithValue("@number", number.ToString());
-                for (int i = 0; i < ids.Length; i++) command.Parameters.AddWithValue(careerParameters[i], ids[i]);
-                command.Parameters.AddWithValue("@from", (object)start ?? DBNull.Value);
-                command.Parameters.AddWithValue("@to", (object)end ?? DBNull.Value);
-                var result = new DataSet();
-                adapter.Fill(result);
-                return result;
+                meetings += Convert.ToInt64(city.Value.Tables[0].Rows[0][0]);
+                foreach (DataRow row in city.Value.Tables[1].Rows)
+                {
+                    string label = Convert.ToString(row[0]);
+                    if (!counts.TryGetValue(label, out DataRow combined))
+                    {
+                        combined = distribution.Rows.Add(label, 0L);
+                        counts.Add(label, combined);
+                    }
+                    combined[1] = (long)combined[1] + Convert.ToInt64(row[1]);
+                }
+                foreach (DataRow row in city.Value.Tables[2].Rows)
+                {
+                    var copy = detail.Rows.Add(row.ItemArray);
+                    if (includeCity) copy["City"] = city.Key;
+                }
             }
+            totals.Rows.Add(meetings);
+            var result = new DataSet();
+            result.Tables.AddRange(new[] { totals, distribution, detail });
+            return result;
         }
 
         private void ExportReport(object sender, EventArgs e)
@@ -320,18 +387,21 @@ WHERE q.Number=@number ORDER BY o.Sort_Order,o.ID";
             return total;
         }
 
-        private void SaveReport(bool allQuestions)
+        private async void SaveReport(bool allQuestions)
         {
             using (var dialog = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = allQuestions ? "Meeting Statistics - All Questions.xlsx" : "Meeting Statistics.xlsx" })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (reportBusy || !export.Enabled) return;
+                SetBusy(true);
                 try
                 {
                     using (var workbook = new XLWorkbook { RightToLeft = true })
                     {
-                        if (allQuestions) WriteAllQuestions(workbook);
+                        if (allQuestions) await WriteAllQuestions(workbook);
                         else
                         {
+                            workbook.AddWorksheet("Report coverage").Cell(1, 1).SetValue(appliedCoverage);
                             WriteQuestionSheet(workbook.AddWorksheet("النتائج"), exportDistribution ?? exportDetails, context[0]);
                             if (exportDistribution != null && exportDetails != null && exportDetails.Rows.Count > 0)
                                 WriteReportSheet(workbook.AddWorksheet("التفاصيل"), exportDetails);
@@ -339,16 +409,24 @@ WHERE q.Number=@number ORDER BY o.Sort_Order,o.ID";
                         workbook.SaveAs(dialog.FileName);
                     }
                 }
-                catch (Exception ex) { MessageBox.Show(ex.Message); }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { if (!IsDisposed) MessageBox.Show(ex.Message); }
+                finally { if (!IsDisposed) { SetBusy(false); export.Enabled = true; } }
             }
         }
 
-        private void WriteAllQuestions(XLWorkbook workbook)
+        private async Task WriteAllQuestions(XLWorkbook workbook)
         {
+            var coverage = workbook.AddWorksheet("Report coverage");
             for (int number = 1; number <= Questions.Length; number++)
             {
                 bool participation = number == Questions.Length;
-                var report = ReadReport(Program.ConnectionString, number, appliedCareerIds, appliedStart, appliedEnd);
+                var cityReport = await ReadReportAsync(number, appliedCareers, appliedCities, appliedStart, appliedEnd);
+                reportLifetime.Token.ThrowIfCancellationRequested();
+                coverage.Cell(number, 1).SetValue(participation ? "19-22" : number.ToString());
+                coverage.Cell(number, 2).SetValue(cityReport.Coverage);
+                if (cityReport.Cities.Count == 0) continue;
+                var report = CombineReports(cityReport);
                 var distribution = report.Tables[1];
                 var detail = report.Tables[2];
                 bool hasDistribution = AddReportShares(distribution, participation) > 0 || participation;

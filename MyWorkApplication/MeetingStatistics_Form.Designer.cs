@@ -8,6 +8,7 @@ namespace MyWorkApplication
     {
         private TableLayoutPanel layout;
         private FlowLayoutPanel filters;
+        private Controls.ReportingCityComboBox cities;
         private ComboBox question;
         private SearchableProfessionComboBox career;
         private TextBox professionSearch;
@@ -26,6 +27,7 @@ namespace MyWorkApplication
         {
             layout = new TableLayoutPanel();
             filters = new FlowLayoutPanel();
+            cities = new Controls.ReportingCityComboBox();
             question = new ComboBox();
             career = new SearchableProfessionComboBox();
             professionSearch = new TextBox();
@@ -50,6 +52,12 @@ namespace MyWorkApplication
             filters.Dock = DockStyle.Fill;
             filters.RightToLeft = RightToLeft.Yes;
             filters.WrapContents = false;
+            filters.AutoScroll = true;
+            cities.Width = 220;
+            cities.DropDownWidth = 250;
+            cities.RightToLeft = RightToLeft.No;
+            cities.AccessibleName = "Cities";
+            cities.CitiesCommitted += ApplyFilters;
             question.DropDownStyle = ComboBoxStyle.DropDownList;
             question.Width = 220;
             question.DropDownWidth = question.Width;
@@ -105,6 +113,8 @@ namespace MyWorkApplication
             filters.Controls.Add(from);
             filters.Controls.Add(new Label { Text = "إلى", AutoSize = true, Margin = new Padding(4, 7, 4, 0) });
             filters.Controls.Add(to);
+            filters.Controls.Add(new Label { Text = "Cities", AutoSize = true, Margin = new Padding(4, 7, 4, 0) });
+            filters.Controls.Add(cities);
             var filterBar = new Panel { Dock = DockStyle.Fill };
             apply.Dock = hide.Dock = DockStyle.Right;
             filterBar.Controls.Add(filters);

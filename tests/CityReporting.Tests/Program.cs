@@ -1,4 +1,4 @@
-﻿using MySql.Data.MySqlClient;
+using MySql.Data.MySqlClient;
 using MyWorkApplication.Classes;
 using System;
 using System.Collections.Generic;
@@ -240,9 +240,44 @@ internal static class Program
         Assert((string)parameters["Damascus"]["@MyCondition"] == " WHERE 1 = 0 ", "A city without visible rows must export no records.");
     }
 
+    private static void TestMeetingStatistics(System.Reflection.Assembly assembly)
+    {
+        var resultType = assembly.GetType("MyWorkApplication.Classes.CityReportResult", true);
+        var result = Activator.CreateInstance(resultType);
+        resultType.GetField("RequestedCities").SetValue(result, new[] { "Aleppo", "Homs", "Latakia" });
+        var cities = (Dictionary<string, DataSet>)resultType.GetField("Cities").GetValue(result);
+        foreach (string city in new[] { "Aleppo", "Homs" })
+        {
+            var data = new DataSet();
+            var totals = data.Tables.Add();
+            totals.Columns.Add("Count", typeof(long));
+            totals.Rows.Add(city == "Aleppo" ? 2L : 5L);
+            var distribution = data.Tables.Add();
+            distribution.Columns.Add("Label", typeof(string));
+            distribution.Columns.Add("Count", typeof(decimal));
+            distribution.Rows.Add("Shared", city == "Aleppo" ? 2m : 6m);
+            if (city == "Homs") distribution.Rows.Add("Homs only", 2m);
+            var detail = data.Tables.Add();
+            detail.Columns.Add("Meeting", typeof(int));
+            detail.Rows.Add(1);
+            cities.Add(city, data);
+        }
+        var form = assembly.GetType("MyWorkApplication.MeetingStatistics_Form", true);
+        var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        var report = (DataSet)form.GetMethod("CombineReports", flags).Invoke(null, new[] { result });
+        Assert((long)report.Tables[0].Rows[0][0] == 7L, "Meeting totals must sum across cities.");
+        var counts = report.Tables[1].Rows.Cast<DataRow>().Select(row => (long)row[1]).ToArray();
+        Assert(counts.SequenceEqual(new[] { 8L, 2L }), "Meeting distributions must include labels from each city and sum raw counts.");
+        var shares = (decimal[])form.GetMethod("AllocateShares", flags).Invoke(null, new object[] { counts });
+        Assert(shares.SequenceEqual(new[] { 80m, 20m }), "Meeting percentages must use combined counts.");
+        Assert(report.Tables[2].Rows.Cast<DataRow>().Select(row => (string)row["City"]).SequenceEqual(new[] { "Aleppo", "Homs" }),
+            "Details with matching meeting IDs must retain both source cities.");
+    }
+
     private static void TestForms(string applicationPath)
     {
         var assembly = System.Reflection.Assembly.LoadFrom(System.IO.Path.GetFullPath(applicationPath));
+        TestMeetingStatistics(assembly);
         var globals = assembly.GetType("MyWorkApplication.Program", true);
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         globals.GetField("User_In_Database").SetValue(null, new List<string> { "Aleppo", "Homs" });

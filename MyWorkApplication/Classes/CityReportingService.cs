@@ -231,6 +231,7 @@ namespace MyWorkApplication.Classes
             }
             if (networkFailure) return "connection lost or server unreachable; refresh to retry";
             var database = error as MySqlException;
+            if (database != null && database.Number == 1146) return "required table is missing (1146)";
             if (database != null && database.Number == -2) return "query timed out; narrow the filters and refresh";
             if (database != null && (database.Number == 1042 || database.Number == 2002 || database.Number == 2003 || database.Number == 2006 || database.Number == 2013))
                 return "connection lost or server unreachable; refresh to retry";
