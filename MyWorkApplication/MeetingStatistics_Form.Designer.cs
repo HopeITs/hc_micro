@@ -10,6 +10,7 @@ namespace MyWorkApplication
         private FlowLayoutPanel filters;
         private Controls.ReportingCityComboBox cities;
         private ComboBox question;
+        private ComboBox chartType;
         private SearchableProfessionComboBox career;
         private TextBox professionSearch;
         private DateTimePicker from;
@@ -29,6 +30,7 @@ namespace MyWorkApplication
             filters = new FlowLayoutPanel();
             cities = new Controls.ReportingCityComboBox();
             question = new ComboBox();
+            chartType = new ComboBox();
             career = new SearchableProfessionComboBox();
             professionSearch = new TextBox();
             from = new DateTimePicker();
@@ -45,7 +47,7 @@ namespace MyWorkApplication
             layout.Dock = DockStyle.Fill;
             layout.ColumnCount = 1;
             layout.RowCount = 4;
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 0));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
@@ -62,6 +64,19 @@ namespace MyWorkApplication
             question.Width = 220;
             question.DropDownWidth = question.Width;
             question.SelectedIndexChanged += QuestionChanged;
+            chartType.Name = "chartType";
+            chartType.AccessibleName = "Chart";
+            chartType.RightToLeft = RightToLeft.No;
+            chartType.DropDownStyle = ComboBoxStyle.DropDownList;
+            chartType.FlatStyle = FlatStyle.Popup;
+            chartType.Width = 156;
+            chartType.Items.AddRange(new object[] {
+                SeriesChartType.Column, SeriesChartType.Bar, SeriesChartType.Area,
+                SeriesChartType.Line, SeriesChartType.Point, SeriesChartType.StepLine,
+                SeriesChartType.Doughnut, SeriesChartType.StackedBar, SeriesChartType.StackedColumn
+            });
+            chartType.SelectedIndex = 0;
+            chartType.SelectedIndexChanged += ChartTypeChanged;
             career.RightToLeft = RightToLeft.Yes;
             career.CheckBoxProperties.RightToLeft = RightToLeft.Yes;
             career.AccessibleName = "المهن (عدم تحديد مهنة يشمل كل المهن)";
@@ -107,6 +122,8 @@ namespace MyWorkApplication
             exportMenu.Items.Add("تصدير كل الأسئلة", null, ExportAllQuestions);
             filters.Controls.Add(new Label { Text = "السؤال", AutoSize = true, Margin = new Padding(4, 7, 4, 0) });
             filters.Controls.Add(question);
+            filters.Controls.Add(new Label { Text = "Chart:", AutoSize = true, Margin = new Padding(4, 7, 4, 0) });
+            filters.Controls.Add(chartType);
             filters.Controls.Add(new Label { Text = "المهنة", AutoSize = true, Margin = new Padding(4, 7, 4, 0) });
             filters.Controls.Add(career);
             filters.Controls.Add(new Label { Text = "من", AutoSize = true, Margin = new Padding(4, 7, 4, 0) });

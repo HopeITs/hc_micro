@@ -220,16 +220,51 @@ AND (@to IS NULL OR m.MeetingDate <= @to)
             area.AxisY.Minimum = 0;
             area.AxisY.Maximum = participation ? double.NaN : 100;
             area.AxisY.LabelStyle.Format = participation ? "0" : "0'%'";
-            var series = new Series { ChartType = SeriesChartType.Column, Color = Color.Maroon };
+            var series = new Series { LabelFormat = participation ? "0" : "0.00'%'" };
             foreach (DataRow row in data.Rows)
             {
                 string label = Convert.ToString(row["الإجابة"]);
                 double value = Convert.ToDouble(row[participation ? "العدد" : "النسبة"]);
                 int index = series.Points.AddXY(label, value);
-                series.Points[index].Label = participation ? value.ToString("0") : value.ToString("0.00") + "%";
-                series.Points[index].Tag = !participation && label.Trim() == "غير ذلك";
+                var point = series.Points[index];
+                point.LegendText = label;
+                point.ToolTip = label + " (" + value.ToString(series.LabelFormat) + ")";
+                point.Tag = !participation && label.Trim() == "غير ذلك";
             }
             chart.Series.Add(series);
+            ChartTypeChanged(this, EventArgs.Empty);
+        }
+
+        private void ChartTypeChanged(object sender, EventArgs e)
+        {
+            if (chart.Series.Count == 0 || !(chartType.SelectedItem is SeriesChartType)) return;
+            var type = (SeriesChartType)chartType.SelectedItem;
+            bool doughnut = type == SeriesChartType.Doughnut;
+            var series = chart.Series[0];
+            chart.SuspendLayout();
+            try
+            {
+                series.ChartType = type;
+                foreach (DataPoint point in series.Points)
+                {
+                    double value = point.YValues[0];
+                    bool hideLabel = doughnut && value == 0;
+                    point.Label = hideLabel ? "" : value.ToString(series.LabelFormat);
+                    if (hideLabel) point["PieLabelStyle"] = "Disabled";
+                    else point.DeleteCustomProperty("PieLabelStyle");
+                }
+                series.Color = doughnut ? Color.Empty : Color.Maroon;
+                chart.Palette = doughnut ? ChartColorPalette.BrightPastel : ChartColorPalette.None;
+                chart.Legends.Clear();
+                if (doughnut)
+                {
+                    chart.Legends.Add(new Legend("Answers") { Font = Font });
+                    series.Legend = "Answers";
+                }
+                else series.Legend = "";
+            }
+            finally { chart.ResumeLayout(); }
+            chart.Invalidate();
         }
 
         private void ChartClicked(object sender, MouseEventArgs e)

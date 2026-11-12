@@ -344,12 +344,12 @@ namespace MyWorkApplication
             // 
             this.comboBox1.BackColor = System.Drawing.Color.White;
             this.comboBox1.ContextMenuStrip = this.contextMenuStrip1;
-            this.comboBox1.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.comboBox1.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
             this.comboBox1.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.comboBox1.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
             this.comboBox1.ForeColor = System.Drawing.Color.Black;
             this.comboBox1.FormattingEnabled = true;
-            this.comboBox1.Location = new System.Drawing.Point(628, 5);
+            this.comboBox1.Location = new System.Drawing.Point(628, 10);
             this.comboBox1.Margin = new System.Windows.Forms.Padding(8, 5, 3, 5);
             this.comboBox1.Name = "comboBox1";
             this.comboBox1.Size = new System.Drawing.Size(156, 34);
