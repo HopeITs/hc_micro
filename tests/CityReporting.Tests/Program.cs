@@ -461,6 +461,56 @@ internal static class Program
                     replacement.Columns.Add("DifferentColumn", typeof(int));
                     binding.DataSource = replacement;
                     Assert(binding.Count == 0, "A different report schema must bind after clearing.");
+
+                    var filterPanel = (System.Windows.Forms.Control)formType.GetField("filters_tableLayoutPanel", flags).GetValue(form);
+                    var filterParent = filterPanel.Parent;
+                    filterPanel.Parent = null;
+                    var reportNames = Enumerable.Range(0, 22).Select(index => "Report " + index).ToList();
+                    formType.GetField("searchBy_list", flags).SetValue(form, reportNames);
+                    var reportTimer = (System.Windows.Forms.Timer)formType.GetField("timer1", flags).GetValue(form);
+                    var switchReport = formType.GetMethod("SearchBy_comboBox_SelectedIndexChanged", flags);
+                    Action<int> selectReport = index =>
+                    {
+                        formType.GetField("reportBusy", flags).SetValue(form, true);
+                        searchBy.Items.Clear();
+                        searchBy.Items.AddRange(reportNames.Cast<object>().ToArray());
+                        searchBy.SelectedIndex = index;
+                        formType.GetField("reportBusy", flags).SetValue(form, false);
+                        switchReport.Invoke(form, new object[] { searchBy, EventArgs.Empty });
+                        reportTimer.Stop();
+                    };
+                    selectReport(0);
+                    foreach (string yearField in new[] { "ApplyDate_comboBox", "FundDate_comboBox" })
+                    {
+                        var yearCombo = (System.Windows.Forms.ComboBox)formType.GetField(yearField, flags).GetValue(form);
+                        yearCombo.Items.Add("2024");
+                        var yearItems = (System.Collections.IEnumerable)yearCombo.GetType().GetProperty("CheckBoxItems").GetValue(yearCombo);
+                        foreach (object item in yearItems)
+                            if ((string)item.GetType().GetProperty("Text").GetValue(item) == "2024")
+                                item.GetType().GetProperty("Checked").SetValue(item, true);
+                    }
+                    formType.GetMethod("Check_Conditions").Invoke(form, new object[] { " WHERE Current_State = 1" });
+                    string applicationConditions = (string)formType.GetField("condition", flags).GetValue(form);
+                    Assert(applicationConditions.Contains("YEAR(microproject.MP_DateOfRequest) IN (@report") &&
+                        applicationConditions.Contains("funding.MicroProject_ID = microproject.MP_ID AND YEAR(funding.Loan_DateTaken) IN (@report"),
+                        "Applications must apply both selected years even when date ranges are unchecked.");
+                    var requested = (System.Windows.Forms.TextBox)formType.GetField("RequestedFrom_textBox", flags).GetValue(form);
+                    var fundedDate = (System.Windows.Forms.CheckBox)formType.GetField("FundedDate_checkBox", flags).GetValue(form);
+                    var applyDate = (System.Windows.Forms.CheckBox)formType.GetField("ApplyDate_checkBox", flags).GetValue(form);
+                    var requestedCondition = formType.GetField("RequestedAmount_condition", flags);
+                    requested.Text = "100";
+                    requestedCondition.SetValue(form, " AND requested_amount_filter");
+                    fundedDate.Checked = true;
+                    applyDate.Checked = true;
+                    selectReport(4);
+                    Assert(requested.Text == "" && (string)requestedCondition.GetValue(form) == "",
+                        "Switching to visits must clear the hidden requested-amount filter.");
+                    Assert(!applyDate.Checked && fundedDate.Checked,
+                        "Visit Date must start clear while the shared Fund Date filter remains active.");
+                    selectReport(21);
+                    Assert(!fundedDate.Checked && (string)formType.GetField("FundedDate_condition", flags).GetValue(form) == "",
+                        "Profession Meetings must clear hidden funding dates.");
+                    filterPanel.Parent = filterParent;
                 }
                 else
                 {

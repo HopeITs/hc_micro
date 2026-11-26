@@ -122,6 +122,20 @@ namespace MyWorkApplication
             return CrossCityReport ? reportParameters.Selected(combo) : Program.getSelectedItems_CheckboxComboBox(combo, true);
         }
 
+        private string ApplyDateFilter(string column)
+        {
+            return reportParameters.DateFilter(column, ApplyDate_comboBox, ApplyDate_checkBox.Checked,
+                ApplyDateFrom_dateTimePicker.Value, ApplyDateTo_DateTimePicker.Value);
+        }
+
+        private string FundingDateFilter(string projectId)
+        {
+            string dateFilter = reportParameters.DateFilter("funding.Loan_DateTaken", FundDate_comboBox,
+                FundedDate_checkBox.Checked, FundedDateFrom_DateTimePicker.Value, FundedDateTo_DateTimePicker.Value);
+            return dateFilter.Length == 0 ? "" :
+                " AND EXISTS (SELECT 1 FROM loan funding WHERE funding.MicroProject_ID = " + projectId + dateFilter + ")";
+        }
+
         private string LoanDateConditions()
         {
             var existingParameters = new HashSet<string>(reportParameters.Values.Keys);

@@ -38,9 +38,7 @@ namespace MyWorkApplication
         private string FundedAmount_condition = "";
         private string FundedDate_condition = "";
         private string RequestedAmount_condition = "";
-        private string visitDate_condition = "";
         private string lastvisit_condition = "";
-        private string mevisitDate_condition = "";
         private string Original_Filter_String = "";
 
         private bool Hided;
@@ -183,12 +181,21 @@ namespace MyWorkApplication
         }
 
         #region search and filter functions 
+        private int filterReportType = -1;
+
         private void SearchBy_comboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (reportBusy) return;
+            if (reportBusy || SearchBy_comboBox.SelectedItem == null) return;
             try
             {
+                string previousApplyDate = ApplyDateFrom_label.Text;
+                string previousFundedDate = FundedDateFrom_label.Text;
                 Check_Visibility();
+                if (filterReportType != CurrentReportType)
+                {
+                    ClearInactiveReportFilters(previousApplyDate, previousFundedDate);
+                    filterReportType = CurrentReportType;
+                }
                 //MP_dataGridView.RowTemplate.Height = 28;
 
                 tick = 0;
@@ -197,6 +204,41 @@ namespace MyWorkApplication
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message);
+            }
+        }
+
+        private void ClearInactiveReportFilters(string previousApplyDate, string previousFundedDate)
+        {
+            foreach (var combo in filters_tableLayoutPanel.Controls.OfType<CheckBoxComboBox>())
+                if (!combo.Visible) combo.ClearSelection();
+
+            if (previousApplyDate != ApplyDateFrom_label.Text)
+                ApplyDate_comboBox.ClearSelection();
+            if (previousFundedDate != FundedDateFrom_label.Text)
+                FundDate_comboBox.ClearSelection();
+
+            if (!ApplyDate_checkBox.Visible || previousApplyDate != ApplyDateFrom_label.Text)
+            {
+                ApplyDate_checkBox.Checked = false;
+                ApplyDate_condition = "";
+            }
+            if (!FundedDate_checkBox.Visible || previousFundedDate != FundedDateFrom_label.Text)
+            {
+                FundedDate_checkBox.Checked = false;
+                FundedDate_condition = "";
+            }
+            if (!LastVisit_checkBox.Visible)
+                LastVisit_checkBox.Checked = false;
+
+            if (!RequestedFrom_textBox.Visible && !RequestedTo_textBox.Visible)
+            {
+                RequestedFrom_textBox.Text = RequestedTo_textBox.Text = "";
+                RequestedAmount_condition = "";
+            }
+            if (!FundedFrom_textBox.Visible && !FundedTo_textBox.Visible)
+            {
+                FundedFrom_textBox.Text = FundedTo_textBox.Text = "";
+                FundedAmount_condition = "";
             }
         }
         private async void timer1_Tick(object sender, EventArgs e)
@@ -1006,19 +1048,29 @@ namespace MyWorkApplication
             {
                 condition += LoanDateConditions();
             }
+            else if (CurrentReportType == 0)
+            {
+                condition += ApplyDateFilter("microproject.MP_DateOfRequest");
+                condition += FundingDateFilter("microproject.MP_ID");
+            }
+            else if (CurrentReportType == 4 || CurrentReportType == 5)
+            {
+                condition += FundingDateFilter("MP.MP_ID");
+            }
             else
             {
-                if (CurrentReportType != 4 && CurrentReportType != 5)
+                if (ApplyDate_checkBox.Visible && ApplyDate_checkBox.Checked)
                     condition += ApplyDate_condition;
-                condition += FundedDate_condition;
+                if (FundedDate_checkBox.Visible && FundedDate_checkBox.Checked)
+                    condition += FundedDate_condition;
             }
 
             //Requested Amount
-            if (RequestedAmount_condition != "")
+            if (RequestedFrom_textBox.Visible || RequestedTo_textBox.Visible)
                 condition += RequestedAmount_condition;
 
             //Funded Amount 
-            if (FundedAmount_condition != "")
+            if (FundedFrom_textBox.Visible || FundedTo_textBox.Visible)
                 condition += FundedAmount_condition;
         }
 
@@ -1520,6 +1572,8 @@ namespace MyWorkApplication
         {
             try
             {
+                string visitDate_condition = ApplyDateFilter("visit.Date");
+                string mevisitDate_condition = ApplyDateFilter("mevisit.Date");
                 var from =
                     @" from `microproject` MP 
  left OUTER join `person_microproject` PMP  on PMP.MicroProject_ID = MP.MP_ID
@@ -1548,13 +1602,13 @@ namespace MyWorkApplication
 , C.Name 'Category' 
 , sub.Name as 'Sub Category' 
 
-, (select Date from visit where visit.MicroProject_ID = PMP.MicroProject_ID and Kind like '%op' " + visitDate_condition + " limit 1) as 'Opening'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '1' " + mevisitDate_condition + " limit 1) as 'M1'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '2' " + mevisitDate_condition + " limit 1) as 'M2'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '3' " + mevisitDate_condition + " limit 1) as 'M3'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '4' " + mevisitDate_condition + " limit 1) as 'M4'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '5' " + mevisitDate_condition + " limit 1) as 'M5'"
-+ ", (select Date from visit where visit.MicroProject_ID = PMP.MicroProject_ID and Kind like '%cl' " + visitDate_condition + " limit 1) as 'Closing' "
+, (select MAX(Date) from visit where visit.MicroProject_ID = MP.MP_ID and Kind like '%op' " + visitDate_condition + ") as 'Opening'"
++ ", MAX((select MAX(Date) from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '1' " + mevisitDate_condition + ")) as 'M1'"
++ ", MAX((select MAX(Date) from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '2' " + mevisitDate_condition + ")) as 'M2'"
++ ", MAX((select MAX(Date) from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '3' " + mevisitDate_condition + ")) as 'M3'"
++ ", MAX((select MAX(Date) from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '4' " + mevisitDate_condition + ")) as 'M4'"
++ ", MAX((select MAX(Date) from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '5' " + mevisitDate_condition + ")) as 'M5'"
++ ", (select MAX(Date) from visit where visit.MicroProject_ID = MP.MP_ID and Kind like '%cl' " + visitDate_condition + ") as 'Closing' "
 + from;
 
                 string visit_query = @"SELECT  
@@ -1607,7 +1661,14 @@ namespace MyWorkApplication
 
 
 
-                query += condition + " Group By MP_ID; ";
+                query += condition;
+                if (visitDate_condition != "")
+                    query += @" AND (
+ EXISTS (SELECT 1 FROM visit WHERE visit.MicroProject_ID = MP.MP_ID
+ AND (visit.Kind LIKE '%op' OR visit.Kind LIKE '%cl')" + visitDate_condition + @")
+ OR EXISTS (SELECT 1 FROM mevisit WHERE mevisit.Person_ID = PMP.Person_ID
+ AND mevisit.Number IN ('1','2','3','4','5')" + mevisitDate_condition + "))";
+                query += " Group By MP_ID; ";
                 visit_query += condition + visitDate_condition + ";";
                 mevisit_query += condition + mevisitDate_condition + " and PMP.PersonType like 'مستفيد' ;";
 
@@ -1670,6 +1731,7 @@ namespace MyWorkApplication
         {
             try
             {
+                string mevisitDate_condition = ApplyDateFilter("mevisit.Date");
                 var from = @" FROM mevisit
  left join `person` P on P.P_ID = mevisit.Person_ID 
  left join `person_microproject` PMP on PMP.Person_ID = P.P_ID  
@@ -2386,7 +2448,7 @@ LEFT JOIN subcategory filterSub ON filterSub.ID=filterCareer.SubCategory_ID
 LEFT JOIN category filterCategory ON filterCategory.ID=filterSub.Category_ID
 WHERE filterLink.Meeting_ID=pm.ID " + careerCondition + ")";
 
-                if (ApplyDate_checkBox.Checked)
+                if (ApplyDate_checkBox.Visible && ApplyDate_checkBox.Checked)
                 {
                     string beg = ApplyDateFrom_dateTimePicker.Value.ToString("yyyy/MM/dd");
                     string end = ApplyDateTo_DateTimePicker.Value.ToString("yyyy/MM/dd");
@@ -2887,7 +2949,7 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
             }
             else
             {
-                ApplyDate_condition = visitDate_condition = mevisitDate_condition = "";
+                ApplyDate_condition = "";
                 ApplyDateFrom_dateTimePicker.Enabled = ApplyDateFrom_label.Enabled
                     = ApplyDateTo_DateTimePicker.Enabled = false;
 
@@ -2921,11 +2983,12 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
 
         private void ApplyDateFrom_dateTimePicker_ValueChanged(object sender, EventArgs e)
         {
+            if (!ApplyDate_checkBox.Checked) return;
             try
             {
                 if (ApplyDateFrom_dateTimePicker.Value.Date > ApplyDateTo_DateTimePicker.Value.Date)
                 {
-                    ApplyDate_condition = visitDate_condition = mevisitDate_condition = "";
+                    ApplyDate_condition = "";
                     throw new InvalidOperationException("لا يمكن أن يكون تاريخ البداية أكبر من تاريخ النهاية");
                 }
 
@@ -2934,8 +2997,6 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
                 end = ApplyDateTo_DateTimePicker.Value.ToString("yyyy/MM/dd");
 
                 ApplyDate_condition = " and ( MP_DateOfRequest between '" + beg + "' and '" + end + "' )";
-                visitDate_condition = " and ( visit.Date between '" + beg + "' and '" + end + "' )";
-                mevisitDate_condition = " and ( mevisit.Date between '" + beg + "' and '" + end + "')";
 
             }
             catch (Exception ex)
@@ -2946,6 +3007,8 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
 
         private void FundedDateFrom_bcDateTimePicker_ValueChanged(object sender, EventArgs e)
         {
+            FundedDate_condition = "";
+            if (!FundedDate_checkBox.Checked) return;
             try
             {
                 if (FundedDateFrom_DateTimePicker.Value.Date > FundedDateTo_DateTimePicker.Value.Date)
