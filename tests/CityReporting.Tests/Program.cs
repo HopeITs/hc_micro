@@ -127,6 +127,32 @@ internal static class Program
             Assert(parameters.Values.Values.Contains(new DateTime(2026, 9, 23)), "Date endpoint must be a typed date.");
         }
         finally { CultureInfo.CurrentCulture = previous; }
+
+        var loanDates = new ReportFilterParameters();
+        using (var years = new PresentationControls.CheckBoxComboBox())
+        {
+            years.Items.Add("2025");
+            years.Items.Add("2026");
+            var start = new DateTime(2026, 1, 7, 18, 0, 0);
+            var end = new DateTime(2026, 1, 7);
+            Assert(loanDates.DateFilter("MP.MP_DateOfRequest", years, false, start, end) == "",
+                "Inactive date controls must not restrict the loan report.");
+            foreach (var year in years.CheckBoxItems) year.Checked = year.Text == "2026";
+            string application = loanDates.DateFilter("MP.MP_DateOfRequest", years, false, start, end);
+            years.ClearSelection();
+            string paid = loanDates.DateFilter("payment.Pay_RecievedOnDate", years, true, start, end);
+            Assert(application == " AND YEAR(MP.MP_DateOfRequest) IN (@report0)" && (int)loanDates.Values["@report0"] == 2026,
+                "Application year must filter the project request date using an integer parameter.");
+            Assert(paid == " AND payment.Pay_RecievedOnDate >= @report1 AND payment.Pay_RecievedOnDate < @report2"
+                && (DateTime)loanDates.Values["@report1"] == end && (DateTime)loanDates.Values["@report2"] == end.AddDays(1),
+                "Payment range must filter the actual received date and include the entire final day, including single-day ranges.");
+            try
+            {
+                loanDates.DateFilter("payment.Pay_RecievedOnDate", years, true, end.AddDays(1), end);
+                throw new Exception("Expected reversed range to be rejected.");
+            }
+            catch (InvalidOperationException) { assertions++; }
+        }
     }
 
     private static async Task TestExecution()
@@ -277,6 +303,27 @@ internal static class Program
     private static void TestForms(string applicationPath)
     {
         var assembly = System.Reflection.Assembly.LoadFrom(System.IO.Path.GetFullPath(applicationPath));
+        var selectType = assembly.GetType("MyWorkApplication.Classes.Select", true);
+        var select = Activator.CreateInstance(selectType);
+        const System.Reflection.BindingFlags queryFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        const string paidPeriod = " AND YEAR(payment.Pay_RecievedOnDate) IN (@report0)"
+            + " AND payment.Pay_RecievedOnDate >= @report1 AND payment.Pay_RecievedOnDate < @report2";
+        const string paidRows = " FROM payment WHERE payment.Loan_ID = L.Loan_ID AND Pay_IsPaid = 'Paid'";
+        var buildLoanReport = selectType.GetMethod("BuildLoanReportQuery", queryFlags);
+        string loanReport = (string)buildLoanReport.Invoke(select, new object[] { "", " WHERE Current_State = 1", paidPeriod });
+        foreach (string projection in new[] { "SUM(Pay_Amount)", "COUNT(Pay_Amount)", "MAX(Pay_RecievedOnDate)", "1" })
+            Assert(loanReport.Contains("SELECT " + projection + paidRows + paidPeriod + ")"),
+                "Loan eligibility and each paid-payment column must use the same period.");
+        Assert(!loanReport.Contains("YEAR(L.Loan_DateTaken)"), "Payment years must not restrict when the project was funded.");
+        string filteredSummary = (string)selectType.GetMethod("BuildFilteredLoanSummaryQuery", queryFlags)
+            .Invoke(select, new object[] { "", paidPeriod });
+        Assert(filteredSummary.Contains("EXISTS (SELECT 1" + paidRows + paidPeriod + ")"),
+            "Loaded totals must include only loans with a payment in the period.");
+        string selectedSummary = (string)selectType.GetMethod("BuildLoanSummaryQuery", queryFlags)
+            .Invoke(select, new object[] { "(@loan0)", "", true, paidPeriod });
+        Assert(System.Text.RegularExpressions.Regex.Matches(selectedSummary,
+                System.Text.RegularExpressions.Regex.Escape(paidPeriod + " and payment.Loan_ID in (@loan0)")).Count == 12,
+            "Repayments, returns, net totals, and balance must use the selected loan IDs and payment period.");
         TestMeetingStatistics(assembly);
         var globals = assembly.GetType("MyWorkApplication.Program", true);
         var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
@@ -384,8 +431,13 @@ internal static class Program
                     var homsRow = grid.Rows.Cast<System.Windows.Forms.DataGridViewRow>().Single(row => (string)row.Cells["City"].Value == "Homs");
                     formType.GetMethod("MP_dataGridView_RowHeaderMouseClick", flags).Invoke(form, new object[] { grid, new System.Windows.Forms.DataGridViewCellMouseEventArgs(-1, homsRow.Index, 0, 0, new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left, 1, 0, 0, 0)) });
                     Assert(routedCity == null, "Read-only cross-city reports must not open an editable city window.");
-                    searchBy.Items.Add("Family Members");
                     formType.GetField("reportBusy", flags).SetValue(form, true);
+                    grid.CurrentCell = homsRow.Cells["City"];
+                    homsRow.Selected = true;
+                    formType.GetMethod("ResetLoanReportSelection", flags).Invoke(form, null);
+                    Assert(grid.CurrentCell == null && grid.SelectedRows.Count == 0,
+                        "Loading city totals must clear the grid's automatic row selection.");
+                    searchBy.Items.Add("Family Members");
                     searchBy.SelectedIndex = 1;
                     formType.GetField("reportBusy", flags).SetValue(form, false);
                     formType.GetMethod("ApplyReportSafety", flags).Invoke(form, null);

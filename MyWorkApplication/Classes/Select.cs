@@ -531,8 +531,10 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
             return ds;
         }
 
-        internal string BuildLoanReportQuery(string Loan_ID, string cond)
+        internal string BuildLoanReportQuery(string Loan_ID, string cond, string paymentDateCondition = "")
         {
+                const string paidPayments = " FROM payment WHERE payment.Loan_ID = L.Loan_ID AND Pay_IsPaid = 'Paid'";
+                string periodPayments = paidPayments + paymentDateCondition;
                 var from = @" from `loan` L 
      LEFT OUTER join `microproject` MP on L.MicroProject_ID = MP.MP_ID  
      LEFT OUTER join `person_microproject` PMP on PMP.MicroProject_ID = MP.MP_ID  
@@ -582,14 +584,14 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     ,L.Loan_ReturnedAmount as 'المبلغ المطلوب استرداده'
     ,L.Loan_PaymentsAmount as 'القسط'
 
-    ,(select sum(`Pay_Amount`) from `payment` where `Loan_ID` = L.Loan_ID and `Pay_IsPaid` like N'Paid') as 'المبلغ المدفوع'
+    ,(SELECT SUM(Pay_Amount)" + periodPayments + @") as 'المبلغ المدفوع'
 
     ,IF((L.Loan_ReturnedAmount - (select sum(`Pay_Amount`) from `payment` where `Pay_IsPaid` like N'Paid' and `Loan_ID` = L.Loan_ID))<0
         ,0,(L.Loan_ReturnedAmount - (select sum(`Pay_Amount`) from `payment` where `Pay_IsPaid` like N'Paid' and `Loan_ID` = L.Loan_ID))) as 'المبلغ المتبقي'
 
     ,Round( (L.Loan_ReturnedAmount / L.Loan_PaymentsAmount),2) as 'عدد الدفعات الكلي'
 
-    ,(select count(Pay_Amount) from `payment` where `Loan_ID` = L.Loan_ID and `Pay_IsPaid` like N'Paid') as 'عدد الدفعات المدفوعة'
+    ,(SELECT COUNT(Pay_Amount)" + periodPayments + @") as 'عدد الدفعات المدفوعة'
 
     ,((IF(((L.Loan_Amount * L.Loan_Rate / 100) - (select sum(`Pay_Amount`) from `payment` where `Pay_IsPaid` like N'Paid' and `Loan_ID` = L.Loan_ID))<0 
         ,0,((L.Loan_Amount * L.Loan_Rate / 100) - (select sum(`Pay_Amount`) from `payment` where `Pay_IsPaid` like N'Paid' and `Loan_ID` = L.Loan_ID))) )
@@ -597,7 +599,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
 
     ,(SELECT `Pay_DueDate` FROM `payment` WHERE `Loan_ID` = L.Loan_ID ORDER BY `payment`.`Pay_DueDate` ASC LIMIT 1) as 'تاريخ أول دفعة للمشروع'    
     
-    ,(SELECT `Pay_RecievedOnDate` FROM `payment` WHERE `Loan_ID` = L.Loan_ID and `Pay_IsPaid` like 'Paid' ORDER BY `payment`.`Pay_RecievedOnDate` DESC LIMIT 1) as 'تاريخ آخر دفعة مدفوعة'
+    ,(SELECT MAX(Pay_RecievedOnDate)" + periodPayments + @") as 'تاريخ آخر دفعة مدفوعة'
 
     ,(SELECT `Pay_DueDate` FROM `payment` WHERE `Loan_ID` = L.Loan_ID and `Pay_IsPaid` like 'Not Paid'  AND state.Name_ar like 'ممول' ORDER BY `payment`.`Pay_DueDate` DESC LIMIT 1) as 'تاريخ الدفعة المستحقة'
 
@@ -627,6 +629,9 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
                 if (Loan_ID != "")
                     if (condition == "") condition += " where L.Loan_ID = " + Loan_ID;
                     else condition += " and L.Loan_ID = " + Loan_ID;
+
+                if (paymentDateCondition.Length != 0)
+                    condition += (condition.Length == 0 ? " WHERE " : " AND ") + "EXISTS (SELECT 1" + periodPayments + ")";
 
                 //for group_concat//
                 string groupBy = " Group By MP_ID ";
@@ -662,7 +667,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
             }
         }
 
-        internal string BuildLoanSummaryQuery(string id_loan_str, string donor, bool filterRepaymentLoans = false)
+        internal string BuildLoanSummaryQuery(string id_loan_str, string donor, bool filterRepaymentLoans = false, string paymentDateCondition = "")
         {
             //Exports:Loans(SP) : مجموع القروض بالسوري (يتضمن القروض بالليرة السورية + القروض بالدولار مضروبة بسعر الصرف بحسب كل قرض)
             //Exports:Loans(USD): مجموع القروض بالدولار (يتضمن القروض بالدولار + القروض بالليرة السورية مقسمة على سعر الصرف بحسب كل قرض) 
@@ -691,6 +696,8 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
                 = net_usd_query = net_sp_query 
                 = import_query = returned_query = "";
              
+            string paidLoanScope = paymentDateCondition + (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str);
+
             net_sp_query = @" 
 ,IFNULL((select sum(
     CASE 
@@ -700,7 +707,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount < 0  
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0)  
 + IFNULL((select sum(
     CASE 
@@ -710,7 +717,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount >= 0 
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0) ";
 
             net_usd_query = @" 
@@ -722,7 +729,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount < 0  
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0)  
 + IFNULL((select sum(
     CASE 
@@ -732,7 +739,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount >= 0 
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0) ";
 
 
@@ -779,7 +786,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount >= 0 
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0) as 'Import(SP)' 
 
 ,IFNULL((select sum(
@@ -790,7 +797,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount >= 0 
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0) as 'Import(USD)' ";
 
             //returned
@@ -803,7 +810,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount < 0  
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0) as 'Returned(SP)'  
 
 ,IFNULL((select sum(
@@ -814,7 +821,7 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
     JOIN loan l ON payment.Loan_ID = l.Loan_ID
     where Pay_Amount < 0  
     and `Pay_IsPaid` = N'Paid' " +
-    (id_loan_str == "" ? "" : " and payment.Loan_ID in " + id_loan_str) + @"
+    paidLoanScope + @"
 ) ,0) as 'Returned(USD)' ";
 
             //export + all
@@ -841,9 +848,9 @@ WHERE person_family.P_Provider_ID = person.P_ID and person_family.Relation like 
             return query;
         }
 
-        internal string BuildFilteredLoanSummaryQuery(string donor)
+        internal string BuildFilteredLoanSummaryQuery(string donor, string paymentDateCondition = "")
         {
-            return BuildLoanSummaryQuery("(SELECT DISTINCT L.Loan_ID " + Loan_from + Loan_condition + ")", donor, true);
+            return BuildLoanSummaryQuery("(SELECT DISTINCT L.Loan_ID " + Loan_from + Loan_condition + ")", donor, true, paymentDateCondition);
         }
 
         public DataTable Select_Loan_Sum(string id_loan_str, string donor)

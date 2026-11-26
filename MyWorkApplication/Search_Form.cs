@@ -225,7 +225,7 @@ namespace MyWorkApplication
                         await FamilyMember_bind();
                     }
                     // Loans //
-                    else if (!CrossCityReport && SearchBy_comboBox.SelectedItem.ToString() == searchBy_list.ElementAt<string>(2))
+                    else if (CurrentReportType == 2)
                     {
                         await Loan_bind();
                     }
@@ -436,6 +436,7 @@ namespace MyWorkApplication
             if (Sum_FamilyMembers_label.Visible) Sum_FamilyMembers_label.Visible = false;
             if (visit_statistics_tableLayoutPanel.Visible) visit_statistics_tableLayoutPanel.Visible = false;
             if (Financial_tableLayoutPanel.Visible) Financial_tableLayoutPanel.Visible = false;
+            FundedDateFrom_label.Text = CurrentReportType == 2 ? "Paid Date:" : "Fund Date:";
             if (Export_usd_label.Visible) Export_usd_label.Visible = false;
             if (showHideProfileImagesToolStripMenuItem.Visible) showHideProfileImagesToolStripMenuItem.Visible = false;
             if (Delete_button.Visible) Delete_button.Visible = false;
@@ -1001,15 +1002,16 @@ namespace MyWorkApplication
                     + ReportSelected(ProjectStreet_comboBox) + ")";
             }
 
-            //Apply Date
-            if (ApplyDate_condition != ""
-                && (SearchBy_comboBox.SelectedItem.ToString() != searchBy_list.ElementAt<string>(4))
-                && (SearchBy_comboBox.SelectedItem.ToString() != searchBy_list.ElementAt<string>(5))) //visits
-                condition += ApplyDate_condition;
-
-            //Funded Date 
-            if (FundedDate_condition != "")
+            if (CurrentReportType == 2)
+            {
+                condition += LoanDateConditions();
+            }
+            else
+            {
+                if (CurrentReportType != 4 && CurrentReportType != 5)
+                    condition += ApplyDate_condition;
                 condition += FundedDate_condition;
+            }
 
             //Requested Amount
             if (RequestedAmount_condition != "")
@@ -1351,11 +1353,18 @@ namespace MyWorkApplication
             var i_cond = "where Current_State = 1 ";
             Check_Conditions(i_cond);
 
-            string loanQuery = s.BuildLoanReportQuery("", condition);
-            if (CrossCityReport)
-                loanQuery += ";" + s.BuildFilteredLoanSummaryQuery(Donor_comboBox.Text == "" ? "" : ReportSelected(Donor_comboBox));
+            loadedLoanSummary = null;
+            bool useReportSummary = CrossCityReport || loanPaymentDateCondition != "";
+            string loanQuery = s.BuildLoanReportQuery("", condition, loanPaymentDateCondition);
+            if (useReportSummary)
+                loanQuery += ";" + s.BuildFilteredLoanSummaryQuery(
+                    Donor_comboBox.Text == "" ? "" : ReportSelected(Donor_comboBox), loanPaymentDateCondition);
             DataSet loanData = await ReadReportAsync(loanQuery);
-            if (CrossCityReport) BindLoanSummary(loanData.Tables[1]);
+            if (useReportSummary)
+            {
+                loadedLoanSummary = loanData.Tables[1];
+                BindLoanSummary(loadedLoanSummary);
+            }
             bs.DataSource = loanData.Tables[0];
             MP_dataGridView.DataSource = bs;
 
@@ -2914,7 +2923,7 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
         {
             try
             {
-                if (ApplyDateFrom_dateTimePicker.Value > ApplyDateTo_DateTimePicker.Value)
+                if (ApplyDateFrom_dateTimePicker.Value.Date > ApplyDateTo_DateTimePicker.Value.Date)
                 {
                     ApplyDate_condition = visitDate_condition = mevisitDate_condition = "";
                     throw new InvalidOperationException("لا يمكن أن يكون تاريخ البداية أكبر من تاريخ النهاية");
@@ -2939,7 +2948,7 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
         {
             try
             {
-                if (FundedDateFrom_DateTimePicker.Value > FundedDateTo_DateTimePicker.Value)
+                if (FundedDateFrom_DateTimePicker.Value.Date > FundedDateTo_DateTimePicker.Value.Date)
                     throw new InvalidOperationException("لا يمكن أن يكون تاريخ البداية أكبر من تاريخ النهاية");
 
                 DateTime beg, end;
@@ -3536,10 +3545,10 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
                         }
 
                     // Keep each selected loan tied to its city before calculating totals.
-                    if (CrossCityReport && CurrentReportType == 2)
+                    if (CurrentReportType == 2 && loadedLoanSummary != null)
                         await UpdateSelectedLoanSummaryAsync();
                     // Loans //
-                    if (!CrossCityReport && SearchBy_comboBox.SelectedItem.ToString() == searchBy_list.ElementAt<string>(2))
+                    else if (!CrossCityReport && CurrentReportType == 2)
                     {
                         if (SelectedRowCount >= 1)
                         {

@@ -25,7 +25,9 @@ namespace MyWorkApplication
         private string[] reportAllowedCities;
         private ReportFilterParameters reportParameters = new ReportFilterParameters();
         private readonly Dictionary<Control, bool> reportControlStates = new Dictionary<Control, bool>();
-        private CityReportResult reportResult;
+        private DataTable loadedLoanSummary;
+        private string loanPaymentDateCondition = "";
+        private Dictionary<string, object> loanPaymentDateValues;
         private bool CrossCityReport
         {
             get
@@ -46,18 +48,26 @@ namespace MyWorkApplication
                     .Where(row => row.DataBoundItem is DataRowView).Select(row => ((DataRowView)row.DataBoundItem).Row).ToArray();
                 if (rows.Length == 0)
                 {
-                    if (reportResult != null) BindLoanSummary(reportResult.Combine(true, false).Tables[1]);
+                    if (loadedLoanSummary != null) BindLoanSummary(loadedLoanSummary);
                     Financial_tableLayoutPanel.Visible = true;
                     reportingCoverage.Text = reportCoverageText;
+                    toolTip1.SetToolTip(reportingCoverage, reportCoverageText);
                     return;
                 }
                 Financial_tableLayoutPanel.Visible = false;
                 var totals = new CityReportResult { RequestedCities = rows.Select(RecordCity).Distinct().ToArray() };
                 foreach (var group in rows.GroupBy(RecordCity))
                 {
-                    var values = new Dictionary<string, object>();
-                    foreach (long id in group.Select(row => Convert.ToInt64(row["ID"])).Distinct()) values.Add("@loan" + values.Count, id);
-                    string sql = new Select().BuildLoanSummaryQuery("(" + string.Join(",", values.Keys) + ")", "", true);
+                    var values = new Dictionary<string, object>(loanPaymentDateValues);
+                    var loanNames = new List<string>();
+                    foreach (long id in group.Select(row => Convert.ToInt64(row["ID"])).Distinct())
+                    {
+                        string name = "@loan" + loanNames.Count;
+                        loanNames.Add(name);
+                        values.Add(name, id);
+                    }
+                    string sql = new Select().BuildLoanSummaryQuery(
+                        "(" + string.Join(",", loanNames) + ")", "", true, loanPaymentDateCondition);
                     var result = await new CityReportingService().QueryAsync(reportConnection, reportAllowedCities,
                         new[] { group.Key }, sql, values, cancellation.Token);
                     foreach (var city in result.Cities) totals.Cities.Add(city.Key, city.Value);
@@ -112,6 +122,17 @@ namespace MyWorkApplication
             return CrossCityReport ? reportParameters.Selected(combo) : Program.getSelectedItems_CheckboxComboBox(combo, true);
         }
 
+        private string LoanDateConditions()
+        {
+            var existingParameters = new HashSet<string>(reportParameters.Values.Keys);
+            loanPaymentDateCondition = reportParameters.DateFilter("payment.Pay_RecievedOnDate", FundDate_comboBox,
+                FundedDate_checkBox.Checked, FundedDateFrom_DateTimePicker.Value, FundedDateTo_DateTimePicker.Value);
+            loanPaymentDateValues = reportParameters.Values.Where(entry => !existingParameters.Contains(entry.Key))
+                .ToDictionary(entry => entry.Key, entry => entry.Value);
+            return reportParameters.DateFilter("MP.MP_DateOfRequest", ApplyDate_comboBox,
+                ApplyDate_checkBox.Checked, ApplyDateFrom_dateTimePicker.Value, ApplyDateTo_DateTimePicker.Value);
+        }
+
         private void BeginReport()
         {
             if (reportingScope.SelectedCities.Length == 0)
@@ -153,7 +174,7 @@ namespace MyWorkApplication
         {
             if (CrossCityReport) query = reportParameters.Range(query);
             CancellationToken token = reportCancellation.Token;
-            reportResult = await new CityReportingService().QueryAsync(reportConnection, reportAllowedCities,
+            CityReportResult reportResult = await new CityReportingService().QueryAsync(reportConnection, reportAllowedCities,
                 reportCities, query, reportParameters.Values, token);
             token.ThrowIfCancellationRequested();
             if (IsDisposed || Disposing) throw new OperationCanceledException();
@@ -218,6 +239,7 @@ namespace MyWorkApplication
         {
             if (selectionCancellation != null) selectionCancellation.Cancel();
             reportReady = false;
+            loadedLoanSummary = null;
             reportCoverageText = message;
             if (IsDisposed || Disposing) return;
             reportingCoverage.Text = message;
@@ -259,13 +281,21 @@ namespace MyWorkApplication
                 else bs.Sort = "[City] ASC";
             }
             bs_ListChanged(this, new System.ComponentModel.ListChangedEventArgs(System.ComponentModel.ListChangedType.Reset, -1));
-            if (CrossCityReport && SearchBy_comboBox.Text == "Loans and Payments")
-            {
-                reportCoverageText += "; financial totals follow selection (all loaded rows when none selected)";
-                reportingCoverage.Text = reportCoverageText;
-            }
             Check_Theme();
             ApplyReportSafety();
+            if (CurrentReportType == 2 && loadedLoanSummary != null)
+                ResetLoanReportSelection();
+        }
+
+        private void ResetLoanReportSelection()
+        {
+            // Binding and sorting can select the first row automatically.
+            MP_dataGridView.CurrentCell = null;
+            MP_dataGridView.ClearSelection();
+            Selected_label.Text = "Selected: 0";
+            reportCoverageText += "; financial totals cover all loaded loans until rows are selected";
+            reportingCoverage.Text = reportCoverageText;
+            toolTip1.SetToolTip(reportingCoverage, reportCoverageText);
         }
 
         private static int CountReportRows(DataTable table)
