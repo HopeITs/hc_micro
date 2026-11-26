@@ -38,9 +38,7 @@ namespace MyWorkApplication
         private string FundedAmount_condition = "";
         private string FundedDate_condition = "";
         private string RequestedAmount_condition = "";
-        private string visitDate_condition = "";
         private string lastvisit_condition = "";
-        private string mevisitDate_condition = "";
         private string Original_Filter_String = "";
 
         private bool Hided;
@@ -1006,10 +1004,14 @@ namespace MyWorkApplication
             {
                 condition += LoanDateConditions();
             }
+            else if (CurrentReportType == 4 || CurrentReportType == 5)
+            {
+                condition += reportParameters.DateFilter("L.Loan_DateTaken", FundDate_comboBox,
+                    FundedDate_checkBox.Checked, FundedDateFrom_DateTimePicker.Value, FundedDateTo_DateTimePicker.Value);
+            }
             else
             {
-                if (CurrentReportType != 4 && CurrentReportType != 5)
-                    condition += ApplyDate_condition;
+                condition += ApplyDate_condition;
                 condition += FundedDate_condition;
             }
 
@@ -1520,6 +1522,8 @@ namespace MyWorkApplication
         {
             try
             {
+                string visitDate_condition = VisitSearchDateFilter("visit.Date");
+                string mevisitDate_condition = VisitSearchDateFilter("mevisit.Date");
                 var from =
                     @" from `microproject` MP 
  left OUTER join `person_microproject` PMP  on PMP.MicroProject_ID = MP.MP_ID
@@ -1549,11 +1553,11 @@ namespace MyWorkApplication
 , sub.Name as 'Sub Category' 
 
 , (select Date from visit where visit.MicroProject_ID = PMP.MicroProject_ID and Kind like '%op' " + visitDate_condition + " limit 1) as 'Opening'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '1' " + mevisitDate_condition + " limit 1) as 'M1'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '2' " + mevisitDate_condition + " limit 1) as 'M2'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '3' " + mevisitDate_condition + " limit 1) as 'M3'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '4' " + mevisitDate_condition + " limit 1) as 'M4'"
-+ ", (select Date from mevisit where mevisit.Person_ID = PMP.Person_ID and Number like '5' " + mevisitDate_condition + " limit 1) as 'M5'"
++ string.Concat(Enumerable.Range(1, 5).Select(stage =>
+    ", MAX((SELECT MAX(mevisit.Date) FROM (" + MonitoringVisits + ") mevisit" +
+    " WHERE (mevisit.Project_ID = MP.MP_ID OR (mevisit.Project_ID IS NULL AND mevisit.Person_ID = PMP.Person_ID))" +
+    " AND mevisit.Number = '" + stage + "'" +
+    mevisitDate_condition + ")) AS 'M" + stage + "'"))
 + ", (select Date from visit where visit.MicroProject_ID = PMP.MicroProject_ID and Kind like '%cl' " + visitDate_condition + " limit 1) as 'Closing' "
 + from;
 
@@ -1578,16 +1582,17 @@ namespace MyWorkApplication
 ";
 
                 string mevisit_query = @" SELECT
-      IFNULL(COUNT(CASE WHEN `Number`= '1' THEN 1 end), 0) as 'sum m1'
-    , IFNULL(COUNT(CASE WHEN `Number`= '2' THEN 1 end), 0) as 'sum m2'
-    , IFNULL(COUNT(CASE WHEN `Number`= '3' THEN 1 end), 0) as 'sum m3'
-    , IFNULL(COUNT(CASE WHEN `Number`= '4' THEN 1 end), 0) as 'sum m4'
-    , IFNULL(COUNT(CASE WHEN `Number`= '5' THEN 1 end), 0) as 'sum m5'
-    , IFNULL(COUNT(mevisit.ID), 0) as 'total mevisit' 
+      COUNT(DISTINCT CASE WHEN mevisit.Number = '1' THEN mevisit.VisitKey END) as 'sum m1'
+    , COUNT(DISTINCT CASE WHEN mevisit.Number = '2' THEN mevisit.VisitKey END) as 'sum m2'
+    , COUNT(DISTINCT CASE WHEN mevisit.Number = '3' THEN mevisit.VisitKey END) as 'sum m3'
+    , COUNT(DISTINCT CASE WHEN mevisit.Number = '4' THEN mevisit.VisitKey END) as 'sum m4'
+    , COUNT(DISTINCT CASE WHEN mevisit.Number = '5' THEN mevisit.VisitKey END) as 'sum m5'
+    , COUNT(DISTINCT mevisit.VisitKey) as 'total mevisit'
 
     from `microproject` MP
  LEFT OUTER join `person_microproject` PMP on MP.MP_ID = PMP.MicroProject_ID 
- LEFT OUTER join `mevisit` on PMP.Person_ID = mevisit.Person_ID 
+ LEFT OUTER join (" + MonitoringVisits + @") mevisit ON mevisit.Project_ID = MP.MP_ID
+ OR (mevisit.Project_ID IS NULL AND mevisit.Person_ID = PMP.Person_ID)
  LEFT OUTER join `category` C on MP.Category_ID = C.ID 
  LEFT OUTER join `subcategory` sub on MP.SubCategory_ID = sub.ID  
  LEFT OUTER join `career` on MP.Career_ID = career.ID
@@ -1609,11 +1614,11 @@ namespace MyWorkApplication
 
                 query += condition + " Group By MP_ID; ";
                 visit_query += condition + visitDate_condition + ";";
-                mevisit_query += condition + mevisitDate_condition + " and PMP.PersonType like 'مستفيد' ;";
+                mevisit_query += condition + mevisitDate_condition + " AND (mevisit.Project_ID IS NOT NULL OR PMP.PersonType LIKE 'مستفيد');";
 
                 string all_query = query + visit_query + mevisit_query;
 
-                DataSet ds = await ReadReportAsync(all_query);
+                DataSet ds = await ReadReportAsync(all_query, includeMonitoringVisits: true);
 
                 MP_dataGridView.DataSource = null;
                 MP_dataGridView.Columns.Clear();
@@ -1670,10 +1675,12 @@ namespace MyWorkApplication
         {
             try
             {
-                var from = @" FROM mevisit
+                string mevisitDate_condition = VisitSearchDateFilter("mevisit.Date");
+                var from = @" FROM (" + MonitoringVisits + @") mevisit
  left join `person` P on P.P_ID = mevisit.Person_ID 
- left join `person_microproject` PMP on PMP.Person_ID = P.P_ID  
- left join `microproject` MP on MP.MP_ID = PMP.MicroProject_ID 
+ left join `person_microproject` PMP on PMP.Person_ID = P.P_ID
+ AND (mevisit.Project_ID IS NULL OR mevisit.Project_ID = PMP.MicroProject_ID)
+ left join `microproject` MP on MP.MP_ID = COALESCE(mevisit.Project_ID, PMP.MicroProject_ID)
  left join `category` C on MP.Category_ID = C.ID 
  LEFT join `subcategory` sub on MP.SubCategory_ID = sub.ID  
  LEFT join `career` on MP.Career_ID = career.ID
@@ -1730,7 +1737,7 @@ namespace MyWorkApplication
                       + condition + mevisitDate_condition + lastvisit_condition
                       + orderby;
 
-                DataSet ds = await ReadReportAsync(query);
+                DataSet ds = await ReadReportAsync(query, includeMonitoringVisits: true);
 
                 MP_dataGridView.DataSource = null;
                 MP_dataGridView.Columns.Clear();
@@ -2887,7 +2894,7 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
             }
             else
             {
-                ApplyDate_condition = visitDate_condition = mevisitDate_condition = "";
+                ApplyDate_condition = "";
                 ApplyDateFrom_dateTimePicker.Enabled = ApplyDateFrom_label.Enabled
                     = ApplyDateTo_DateTimePicker.Enabled = false;
 
@@ -2915,7 +2922,8 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
             lastvisit_condition = "";
             if (LastVisit_checkBox.Checked)
             {
-                lastvisit_condition = @" and mevisit.Date = (SELECT MAX(me.Date) FROM mevisit me WHERE me.Person_ID = P.P_ID ) Group By P.P_ID,MP.MP_ID ";
+                lastvisit_condition = " AND mevisit.Date = (SELECT MAX(me.Date) FROM (" + MonitoringVisits +
+                    ") me WHERE me.Person_ID = P.P_ID AND (me.Project_ID IS NULL OR me.Project_ID = MP.MP_ID)) Group By P.P_ID,MP.MP_ID ";
             }
         }
 
@@ -2925,7 +2933,7 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
             {
                 if (ApplyDateFrom_dateTimePicker.Value.Date > ApplyDateTo_DateTimePicker.Value.Date)
                 {
-                    ApplyDate_condition = visitDate_condition = mevisitDate_condition = "";
+                    ApplyDate_condition = "";
                     throw new InvalidOperationException("لا يمكن أن يكون تاريخ البداية أكبر من تاريخ النهاية");
                 }
 
@@ -2934,8 +2942,6 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
                 end = ApplyDateTo_DateTimePicker.Value.ToString("yyyy/MM/dd");
 
                 ApplyDate_condition = " and ( MP_DateOfRequest between '" + beg + "' and '" + end + "' )";
-                visitDate_condition = " and ( visit.Date between '" + beg + "' and '" + end + "' )";
-                mevisitDate_condition = " and ( mevisit.Date between '" + beg + "' and '" + end + "')";
 
             }
             catch (Exception ex)
@@ -3418,6 +3424,11 @@ LEFT JOIN `user` editorUser ON editorUser.UserID = pm.Edited_By_UserID"
                     SelectedDataRow = record;
                     if (SelectedDataRow != null)
                     {
+                        if (SelectedDataRow.IsNull("V_ID"))
+                        {
+                            MessageBox.Show("Open Visit Results and select Kobo to view this synced visit.");
+                            return;
+                        }
                         var V_ID = int.Parse(SelectedDataRow["V_ID"].ToString());
                         var Beneficiary_ID = int.Parse(SelectedDataRow["رقم المستفيد"].ToString());
                         var Category_ID = int.Parse(SelectedDataRow["Category_ID"].ToString());
