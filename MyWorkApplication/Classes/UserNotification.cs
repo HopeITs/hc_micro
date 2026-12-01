@@ -256,14 +256,15 @@ namespace MyWorkApplication.Classes
             if (Type_ID != "")   condition += " and MP_Type_ID = " + Type_ID + " ";
             if (seen != "")      condition += " and Seen = " + seen;
             
-            q += condition + "  GROUP BY user_notification.ID ORDER BY user_notification.`Date` asc  ";
-
             using(MySqlConnection connection=new MySqlConnection(Program.ConnectionString))
-            using(MySqlCommand sc=new MySqlCommand(q,connection))
-            using(MySqlDataAdapter da=new MySqlDataAdapter(sc))
             {
                 connection.Open();
-                DataTable dt=new DataTable();da.Fill(dt);
+                q += condition + KoboProductionSchedule.ActiveReminderCondition(connection, null) +
+                    " GROUP BY user_notification.ID ORDER BY user_notification.`Date` asc ";
+                DataTable dt = new DataTable();
+                using (var command = new MySqlCommand(q, connection))
+                using (var adapter = new MySqlDataAdapter(command))
+                    adapter.Fill(dt);
                 if(dt.Columns.Contains("حالة الزيارة")) KoboVisitCompletion.PopulateStates(connection,dt);
                 if (!string.IsNullOrEmpty(projectArea))
                     for (int i = dt.Rows.Count - 1; i >= 0; i--)
