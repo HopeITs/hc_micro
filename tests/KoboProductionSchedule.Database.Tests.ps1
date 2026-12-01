@@ -66,10 +66,12 @@ INSERT INTO user_notification(Date,Body,Seen,P_Name,MicroProject_ID,User_ID,Send
     Check ((Value "SELECT Note FROM user_notification WHERE Body='Visit Opening-O'") -eq 'Existing note') 'Existing reminder notes must be preserved'
     $resolve=$type.GetMethod('ResolveStage')
     Check ($resolve.Invoke($null,@($c.PSObject.BaseObject,$null,20,101,1,[datetime]'2026-08-31','agriculture','monitoring')) -eq 1) 'First production visit resolves to M1'
+    Sql "INSERT INTO kobo_submission(ID,Raw_JSON,Kobo_Is_Deleted,Sync_Status,Kobo_Form_ID,Kobo_Submission_Time) VALUES(90,'{}',0,'local_error','agriculture','2026-10-01'); INSERT INTO kobo_monitoring_record(Submission_ID,MicroProject_ID,Person_ID,Visit_Date,Visit_Number) VALUES(90,20,101,'2026-09-30','2');"
     Apply 1 '2026-08-31' 'yes'
     Check ((Value "SELECT COUNT(*) FROM user_notification WHERE MicroProject_ID=20 AND Body='Visit M1-O' AND Seen=0") -eq 0) 'Synced M1 retires any pending M1 reminders'
     Check ((Value 'SELECT State FROM task_microproject WHERE Task_ID=29') -eq 0) 'Scheduling Final must not mark it completed'
-    Check ((Value "SELECT COUNT(*) FROM user_notification WHERE MicroProject_ID=20 AND Body='Visit MFinal-O' AND Date='2027-02-28' AND Seen=0") -eq 1) 'M1 Yes schedules Final after six calendar months'
+    Check ((Value "SELECT COUNT(*) FROM user_notification WHERE MicroProject_ID=20 AND Body='Visit MFinal-O' AND Date='2027-02-28' AND Seen=0") -eq 1) 'M1 Yes schedules Final after six months, even with a newer failed import'
+    Sql 'DELETE FROM kobo_monitoring_record WHERE Submission_ID=90; DELETE FROM kobo_submission WHERE ID=90;'
     $count=Value 'SELECT COUNT(*) FROM user_notification'
     Apply 1 '2026-08-31' 'yes'
     Check ((Value 'SELECT COUNT(*) FROM user_notification') -eq $count) 'Repeat sync cannot duplicate reminders'

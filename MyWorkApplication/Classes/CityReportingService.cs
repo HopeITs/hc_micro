@@ -17,14 +17,19 @@ namespace MyWorkApplication.Classes
         public readonly Dictionary<string, DataSet> Cities = new Dictionary<string, DataSet>();
         public readonly List<string> FailedCities = new List<string>();
         public readonly Dictionary<string, string> FailureReasons = new Dictionary<string, string>();
+        public readonly List<string> LegacyVisitCities = new List<string>();
         public string[] RequestedCities;
 
         public string Coverage
         {
             get
             {
-                return (FailedCities.Count == 0 ? "Complete" : "Incomplete — " + string.Join("; ", FailedCities.Select(city => city + ": " + (FailureReasons.ContainsKey(city) ? FailureReasons[city] : "unavailable"))))
-                    + " — Cities: " + string.Join(", ", Cities.Keys);
+                var limitations = FailedCities.Select(city => city + ": " +
+                    (FailureReasons.ContainsKey(city) ? FailureReasons[city] : "unavailable"))
+                    .Concat(LegacyVisitCities.Select(city => city + ": legacy visits only (Kobo tables missing)"))
+                    .ToArray();
+                return (limitations.Length == 0 ? "Complete" : "Incomplete — " + string.Join("; ", limitations))
+                    + " - Cities: " + string.Join(", ", Cities.Keys);
             }
         }
 
@@ -109,6 +114,7 @@ namespace MyWorkApplication.Classes
             public string City;
             public DataSet Data;
             public string Failure;
+            public bool UsedLegacyVisits;
         }
         private readonly Func<string, string, string, IDictionary<string, object>, CancellationToken, DataSet> readCity;
 
@@ -188,17 +194,21 @@ namespace MyWorkApplication.Classes
                     {
                         // MySqlDataAdapter has no asynchronous Fill. Only I/O runs on a worker;
                         // no form controls or global connections are accessed here.
-                        DataSet data = await Task.Run(() =>
+                        return await Task.Run(() =>
                         {
-                            try { return readCity(connectionString, city, sql, snapshots[city], cancellationToken); }
+                            try { return new CityResponse { City = city, Data = readCity(connectionString, city, sql, snapshots[city], cancellationToken) }; }
                             catch (MySqlException error) when (legacyVisitSql != null && error.Number == 1146 &&
                                 (error.Message.Contains("kobo_monitoring_record") || error.Message.Contains("kobo_submission")))
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
-                                return readCity(connectionString, city, legacyVisitSql, snapshots[city], cancellationToken);
+                                return new CityResponse
+                                {
+                                    City = city,
+                                    Data = readCity(connectionString, city, legacyVisitSql, snapshots[city], cancellationToken),
+                                    UsedLegacyVisits = true
+                                };
                             }
                         }, cancellationToken).ConfigureAwait(false);
-                        return new CityResponse { City = city, Data = data };
                     }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception error) when (IsCityFailure(error))
@@ -216,7 +226,11 @@ namespace MyWorkApplication.Classes
                         result.FailedCities.Add(response.City);
                         result.FailureReasons.Add(response.City, response.Failure);
                     }
-                    else result.Cities.Add(response.City, response.Data);
+                    else
+                    {
+                        result.Cities.Add(response.City, response.Data);
+                        if (response.UsedLegacyVisits) result.LegacyVisitCities.Add(response.City);
+                    }
             }
             return result;
         }

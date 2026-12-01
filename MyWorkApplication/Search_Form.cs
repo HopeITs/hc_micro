@@ -1612,9 +1612,9 @@ namespace MyWorkApplication
 + from;
 
                 string visit_query = @"SELECT  
-      IFNULL(COUNT(case when visit.`Kind` like '%op' then 1 end ),0) as 'sum op' 
-    , IFNULL(COUNT(case when visit.`Kind` like '%cl' then 1 end),0) as 'sum cl' 
-    , IFNULL(COUNT(visit.ID),0) as 'total visit' 
+      COUNT(DISTINCT CASE WHEN visit.`Kind` LIKE '%op' THEN visit.ID END) as 'sum op'
+    , COUNT(DISTINCT CASE WHEN visit.`Kind` LIKE '%cl' THEN visit.ID END) as 'sum cl'
+    , COUNT(DISTINCT visit.ID) as 'total visit'
    
     from visit
  LEFT OUTER join `microproject` MP on visit.MicroProject_ID = MP.MP_ID

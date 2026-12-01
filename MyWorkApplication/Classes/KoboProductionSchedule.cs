@@ -160,7 +160,7 @@ ORDER BY r.Visit_Date DESC,s.Kobo_Submission_Time DESC,s.ID DESC LIMIT 1",
             DataTable later = KoboMonitoringImporter.Query(c,t,@"SELECT r.Submission_ID FROM kobo_monitoring_record r
 JOIN kobo_submission s ON s.ID=r.Submission_ID
 WHERE r.MicroProject_ID=@p AND r.Person_ID=@person AND r.Visit_Date>@d AND s.Kobo_Is_Deleted=0
-AND s.Sync_Status<>'review_replaced' LIMIT 1",
+AND s.Sync_Status IN ('local_inserted','local_updated') LIMIT 1",
                 "@p",project,"@person",person,"@d",date.Date);
             if (later.Rows.Count > 0) return;
             int next = NextStage(stage,ProductionStarted(data,category));

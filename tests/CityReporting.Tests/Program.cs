@@ -165,6 +165,21 @@ internal static class Program
         try { failed.Combine(true, false); throw new Exception("All-failed report should reject aggregation."); }
         catch (InvalidOperationException) { assertions++; }
         var cities = CityReportingService.Databases.Keys.ToArray();
+        var mysqlError = typeof(MySqlException).GetConstructor(
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public,
+            null, new[] { typeof(string), typeof(int) }, null);
+        var legacyService = new CityReportingService((connection, city, sql, parameters, token) =>
+        {
+            if (city == "Homs" && sql == "Kobo")
+                throw (MySqlException)mysqlError.Invoke(new object[] { "Table 'homs.kobo_monitoring_record' doesn't exist", 1146 });
+            return Detail(1, 23);
+        });
+        var legacyResult = await legacyService.QueryAsync("unused", new[] { "Homs", "Aleppo" }, new[] { "Homs", "Aleppo" },
+            "Kobo", new Dictionary<string, object>(), CancellationToken.None, legacyVisitSql: "Legacy");
+        Assert(legacyResult.Cities.Count == 2 && legacyResult.FailedCities.Count == 0 &&
+            legacyResult.LegacyVisitCities.SequenceEqual(new[] { "Homs" }) &&
+            legacyResult.Coverage.StartsWith("Incomplete") && legacyResult.Coverage.Contains("Homs: legacy visits only"),
+            "A city using the fallback must keep its rows and appear in incomplete coverage.");
         int active = 0, maxActive = 0, called = 0;
         var service = new CityReportingService((connection, city, sql, parameters, token) =>
         {
