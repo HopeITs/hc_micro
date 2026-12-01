@@ -169,7 +169,7 @@ namespace MyWorkApplication.Classes
 
         public async Task<CityReportResult> QueryAsync(string connectionString, IEnumerable<string> permitted,
             IEnumerable<string> selected, string sql, IDictionary<string, object> parameters, CancellationToken cancellationToken,
-            IDictionary<string, IDictionary<string, object>> cityParameters = null)
+            IDictionary<string, IDictionary<string, object>> cityParameters = null, string legacyVisitSql = null)
         {
             string[] cities = selected.Distinct().ToArray();
             string[] allowed = PermittedCities(permitted);
@@ -188,7 +188,16 @@ namespace MyWorkApplication.Classes
                     {
                         // MySqlDataAdapter has no asynchronous Fill. Only I/O runs on a worker;
                         // no form controls or global connections are accessed here.
-                        DataSet data = await Task.Run(() => readCity(connectionString, city, sql, snapshots[city], cancellationToken), cancellationToken).ConfigureAwait(false);
+                        DataSet data = await Task.Run(() =>
+                        {
+                            try { return readCity(connectionString, city, sql, snapshots[city], cancellationToken); }
+                            catch (MySqlException error) when (legacyVisitSql != null && error.Number == 1146 &&
+                                (error.Message.Contains("kobo_monitoring_record") || error.Message.Contains("kobo_submission")))
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                return readCity(connectionString, city, legacyVisitSql, snapshots[city], cancellationToken);
+                            }
+                        }, cancellationToken).ConfigureAwait(false);
                         return new CityResponse { City = city, Data = data };
                     }
                     catch (OperationCanceledException) { throw; }

@@ -184,12 +184,27 @@ namespace MyWorkApplication
                 MP_dataGridView_SelectionChanged(this, EventArgs.Empty);
         }
 
-        private async Task<DataSet> ReadReportAsync(string query)
+        internal const string LegacyMonitoringVisits = @"SELECT m.ID, CONCAT('legacy:', m.ID) AS VisitKey,
+ m.Person_ID, NULL AS Project_ID, m.Number, m.Kind, m.Date, m.Profit, m.Result FROM mevisit m";
+
+        internal const string MonitoringVisits = @"SELECT m.ID, CONCAT('legacy:', m.ID) AS VisitKey,
+ m.Person_ID, r.MicroProject_ID AS Project_ID, m.Number, m.Kind, m.Date, m.Profit, m.Result
+ FROM mevisit m LEFT JOIN kobo_monitoring_record r ON r.Legacy_Visit_ID = m.ID
+ UNION ALL
+ SELECT NULL, CONCAT('kobo:', r.Submission_ID), r.Person_ID, r.MicroProject_ID,
+ r.Visit_Number, r.Visit_Kind, r.Visit_Date, NULL, NULL
+ FROM kobo_monitoring_record r JOIN kobo_submission s ON s.ID = r.Submission_ID
+ WHERE r.Legacy_Visit_ID IS NULL AND s.Local_Table_Name = 'kobo_monitoring_record'
+ AND s.Local_Record_ID = r.Submission_ID AND s.Kobo_Is_Deleted = 0
+ AND s.Sync_Status IN ('local_inserted', 'local_updated')";
+
+        private async Task<DataSet> ReadReportAsync(string query, bool includeMonitoringVisits = false)
         {
             if (CrossCityReport) query = reportParameters.Range(query);
+            string legacyVisitSql = includeMonitoringVisits ? query.Replace(MonitoringVisits, LegacyMonitoringVisits) : null;
             CancellationToken token = reportCancellation.Token;
             CityReportResult reportResult = await new CityReportingService().QueryAsync(reportConnection, reportAllowedCities,
-                reportCities, query, reportParameters.Values, token);
+                reportCities, query, reportParameters.Values, token, legacyVisitSql: legacyVisitSql);
             token.ThrowIfCancellationRequested();
             if (IsDisposed || Disposing) throw new OperationCanceledException();
             reportCoverageText = reportResult.Coverage;
