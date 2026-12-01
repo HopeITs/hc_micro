@@ -1667,7 +1667,8 @@ namespace MyWorkApplication
                     query += @" AND (
  EXISTS (SELECT 1 FROM visit WHERE visit.MicroProject_ID = MP.MP_ID
  AND (visit.Kind LIKE '%op' OR visit.Kind LIKE '%cl')" + visitDate_condition + @")
- OR EXISTS (SELECT 1 FROM mevisit WHERE mevisit.Person_ID = PMP.Person_ID
+ OR EXISTS (SELECT 1 FROM (" + MonitoringVisits + @") mevisit
+ WHERE (mevisit.Project_ID = MP.MP_ID OR (mevisit.Project_ID IS NULL AND mevisit.Person_ID = PMP.Person_ID))
  AND mevisit.Number IN ('1','2','3','4','5')" + mevisitDate_condition + "))";
                 query += " Group By MP_ID; ";
                 visit_query += condition + visitDate_condition + ";";
