@@ -52,7 +52,7 @@ AND s.Kobo_Is_Deleted=0 AND s.Sync_Status IN ('local_inserted','local_updated'))
             }
             DataTable visits = KoboMonitoringImporter.Query(c, null, legacy + " UNION ALL " + openings);
             DataTable schedule = KoboMonitoringImporter.Query(c,null,@"SELECT MicroProject_ID,Body,Date FROM user_notification
-WHERE Pay_ID=-21 AND User_ID IS NULL AND Date IS NOT NULL");
+WHERE Pay_ID=-21 AND User_ID IS NULL AND Date IS NOT NULL" + KoboProductionSchedule.ActiveReminderCondition(c, null));
             PopulateStatesFromData(visits,schedule,notifications);
             if (kobo && notifications.Columns.Contains("منطقة المشروع") && notifications.Rows.Count > 0)
                 PopulateProjectAreas(c, notifications);
@@ -193,11 +193,12 @@ WHERE MicroProject_ID=@p AND Task_ID=@task AND State=0", "@p", project, "@task",
         private static void CompleteReminders(MySqlConnection c,MySqlTransaction t,int project,List<string> names,DateTime date)
         {
             List<int> complete = new List<int>();
+            string active = KoboProductionSchedule.ActiveReminderCondition(c, t);
             foreach (string body in names)
             {
                 DataTable candidates = KoboMonitoringImporter.Query(c, t, @"SELECT ID,Date FROM user_notification
 WHERE MicroProject_ID=@p AND Pay_ID=-21 AND User_ID IS NULL
-AND Body=@b AND Date IS NOT NULL ORDER BY Date DESC,ID DESC FOR UPDATE",
+AND Body=@b AND Date IS NOT NULL" + active + " ORDER BY Date DESC,ID DESC FOR UPDATE",
                     "@p", project, "@b", body);
                 if (candidates.Rows.Count == 0) continue;
                 List<DateTime> dates=new List<DateTime>();
