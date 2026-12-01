@@ -1637,16 +1637,21 @@ namespace MyWorkApplication
 
         private void dataGridView_EditingControlShowing(object sender, DataGridViewEditingControlShowingEventArgs e)
         {
-            ApplyRtlToGridEditingControl(e.Control);
             var editor = e.Control as DataGridViewTextBoxEditingControl;
             var grid = sender as DataGridView;
             if (editor == null || grid == null || grid.CurrentCell == null)
                 return;
 
+            // AutoComplete/RTL changes can recreate the reused editor's handle.
+            string cellText = editor.Text;
+            ApplyRtlToGridEditingControl(editor);
+            e.CellStyle.BackColor = grid.CurrentCell.InheritedStyle.BackColor;
+            e.CellStyle.ForeColor = grid.CurrentCell.InheritedStyle.ForeColor;
             // The grid reuses this editor for unrelated text columns.
             editor.AutoCompleteMode = AutoCompleteMode.None;
             editor.AutoCompleteSource = AutoCompleteSource.None;
             editor.AutoCompleteCustomSource = null;
+            editor.Text = cellText;
             int column = grid.CurrentCell.ColumnIndex;
             bool isSpecialization = (grid == equipment_dataGridView && column == 0) ||
                 (column == 2 && (grid == attendees_dataGridView || grid == participant1_dataGridView ||
@@ -1660,6 +1665,7 @@ namespace MyWorkApplication
             editor.AutoCompleteCustomSource = suggestions;
             editor.AutoCompleteSource = AutoCompleteSource.CustomSource;
             editor.AutoCompleteMode = AutoCompleteMode.Suggest;
+            editor.Text = cellText;
         }
 
         private AutoCompleteStringCollection GetSpecializationSuggestions()
@@ -1723,10 +1729,11 @@ UNION SELECT TRIM(CONVERT(Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM pr
 
             grid.BeginInvoke((MethodInvoker)delegate
             {
-                if (grid.CurrentCell == null || grid.CurrentCell.RowIndex < 0 || grid.CurrentCell.ColumnIndex < 0)
+                if (grid.IsDisposed || grid.CurrentCell != cell || cell.RowIndex != rowIndex ||
+                    cell.ColumnIndex != columnIndex || grid.IsCurrentCellInEditMode)
                     return;
 
-                grid.BeginEdit(true);
+                grid.BeginEdit(false);
                 ApplyRtlToGridEditingControl(grid.EditingControl);
             });
         }
@@ -1749,11 +1756,15 @@ UNION SELECT TRIM(CONVERT(Speciality USING utf8mb4)) COLLATE utf8mb4_bin FROM pr
             if (textBox == null)
                 return;
 
-            bool isLightTheme = Settings.Default.theme == "Light";
-            textBox.RightToLeft = RightToLeft.Yes;
-            textBox.BackColor = isLightTheme ? NewTheme.light_white : NewTheme.dark_grey2;
-            textBox.ForeColor = isLightTheme ? NewTheme.light_grey4 : NewTheme.light_white;
+            string originalText = textBox.Text;
+            if (textBox.RightToLeft != RightToLeft.Yes)
+                textBox.RightToLeft = RightToLeft.Yes;
+            var gridEditor = textBox as DataGridViewTextBoxEditingControl;
+            var cellStyle = gridEditor?.EditingControlDataGridView?.CurrentCell?.InheritedStyle;
+            textBox.BackColor = cellStyle?.BackColor ?? Color.White;
+            textBox.ForeColor = cellStyle?.ForeColor ?? Color.Black;
             textBox.TextAlign = HorizontalAlignment.Left;
+            textBox.Text = originalText;
             textBox.SelectionStart = 0;
             textBox.SelectionLength = 0;
         }
